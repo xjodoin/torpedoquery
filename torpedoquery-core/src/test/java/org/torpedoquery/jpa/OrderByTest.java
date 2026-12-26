@@ -21,6 +21,7 @@ import static org.torpedoquery.jpa.Torpedo.innerJoin;
 import static org.torpedoquery.jpa.Torpedo.orderBy;
 import static org.torpedoquery.jpa.Torpedo.select;
 import static org.torpedoquery.jpa.TorpedoFunction.asc;
+import static org.torpedoquery.jpa.TorpedoFunction.coalesce;
 import static org.torpedoquery.jpa.TorpedoFunction.desc;
 
 import org.junit.jupiter.api.Test;
@@ -141,5 +142,15 @@ public class OrderByTest {
 		Query<Entity> select = select(from);
 		assertEquals("select entity_0 from Entity entity_0 inner join entity_0.subEntities subEntity_1 order by subEntity_1.code,entity_0.name",
 				select.getQuery());
+	}
+
+	@Test
+	public void test_orderByAscCoalesceFunction() {
+		Entity from = from(Entity.class);
+		Function<String> sortingName = coalesce(from.getName(), from.getCode());
+		Query<String> query = select(sortingName);
+		orderBy(asc(sortingName));
+		assertEquals("select coalesce(entity_0.name,entity_0.code) from Entity entity_0 order by coalesce(entity_0.name,entity_0.code) asc",
+				query.getQuery());
 	}
 }

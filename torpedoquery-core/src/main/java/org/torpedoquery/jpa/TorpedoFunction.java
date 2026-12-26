@@ -153,16 +153,29 @@ public class TorpedoFunction {
     @SafeVarargs
     @SuppressWarnings("unchecked")
     public static <T, E extends Function<T>> E coalesce(E... values) {
-        return (E) getCoalesceFunction(values);
+        return (E) getCoalesceFunction((Object[]) values);
     }
 
     @SafeVarargs
     public static <T> Function<T> coalesce(T... values) {
-        return getCoalesceFunction(values);
+        return getCoalesceFunction((Object[]) values);
+    }
+
+    @SafeVarargs
+    public static <T> ComparableFunction<T> coalesce(Function<T> first, T second, T... rest) {
+        Object[] all = new Object[2 + rest.length];
+        all[0] = first;
+        all[1] = second;
+        System.arraycopy(rest, 0, all, 2, rest.length);
+        return getCoalesceFunction(all);
+    }
+
+    public static <T> ComparableFunction<T> coalesce(T first, Function<T> second) {
+        return getCoalesceFunction(first, second);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static <T> CoalesceFunction<T> getCoalesceFunction(T... values) {
+    private static <T> CoalesceFunction<T> getCoalesceFunction(Object... values) {
         final CoalesceFunction coalesceFunction = new CoalesceFunction();
         TorpedoMethodHandler handler = getTorpedoMethodHandler();
         List<Selector<?>> captured = resolveMixedArgs(handler, values, "coalesce");
