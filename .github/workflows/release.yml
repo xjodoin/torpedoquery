@@ -45,7 +45,7 @@ jobs:
 
       - name: Set up JDK 21 (dry-run)
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -53,7 +53,7 @@ jobs:
 
       - name: Set up JDK 21 (publish)
         if: github.event_name == 'push' || !inputs.dry_run
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
