@@ -1,0 +1,42 @@
+# TorpedoQuery 3
+
+> Type-safe, zero-code-generation query builder for Java 17+, Jakarta Persistence 3.2, and Hibernate ORM 7.x. Write refactoring-safe JPQL/HQL directly against entity classes with no annotation processors, no metamodel codegen, and strict JPQL 3.2 compliance.
+
+Maintained by [Xavier Jodoin](https://xavierjodoin.com). Source: [github.com/xjodoin/torpedoquery](https://github.com/xjodoin/torpedoquery).
+
+## Key Facts
+- Maven coordinates (latest release: `3.0.1`):
+  - Core (zero Hibernate dep): `org.torpedoquery:org.torpedoquery:3.0.1`
+  - Hibernate 7 extensions: `org.torpedoquery:torpedoquery-hibernate:3.0.1`
+  - Spring Data JPA 4 adapter: `org.torpedoquery:torpedoquery-spring-data:3.0.1`
+- Agent Skill: `npx skills add xjodoin/torpedoquery` (`skills/torpedoquery/SKILL.md`)
+- Full single-file LLM reference: https://xavierjodoin.com/torpedoquery/llms-full.txt
+- In-JAR reference: `META-INF/llms.txt` inside `org.torpedoquery` (`3.0.2+`)
+- JMH performance (Hibernate 7.4.18.Final, H2 2.6.260, JDK 21): ~2.2x faster and ~57% fewer allocations end-to-end than JPA Criteria API (`4.10–4.44 us/op` vs `9.47 us/op`).
+
+## Quick Reference (TorpedoQuery 3 Idioms)
+- Always prefer `Torpedo.query(Entity.class, (s, root) -> ...)` for virtual-thread-safe, leak-free scoping.
+- Use `selectNew(MyRecord.class, ...)` for Java `record` / DTO constructor projections (not legacy `dyn(new ...)`).
+- Use `treat(entity, Subtype.class)` (not legacy `extend(...)`).
+- Use `jakarta.persistence.*` (never `javax.persistence.*`).
+- Use `stringPath(...)` / `path(...)` for `final` `@Embeddable` and Java `record` fields.
+- Use `joinMap(...)` for `@ElementCollection Map<String, String>` associations.
+- Use `ilike().anyEscaped(userInput)` for untrusted user search strings.
+- Assert generated JPQL and parameters without a database via `query.getQuery()`, `query.getParameters()`, and `query.toDebugString()` (`3.0.2+`).
+
+## Documentation
+- [AI Agents & 2.x Migration Guide](https://xavierjodoin.com/torpedoquery/ai-agents/): canonical patterns, DO/DON'T table, Agent Skill install, DB-free JPQL testing.
+- [Full LLM Reference (`llms-full.txt`)](https://xavierjodoin.com/torpedoquery/llms-full.txt): complete single-file Markdown documentation for AI coding agents.
+- [Installation](https://xavierjodoin.com/torpedoquery/getting-started/installation/): Maven and Gradle coordinates and requirements.
+- [Quick Start](https://xavierjodoin.com/torpedoquery/getting-started/quick-start/): scoped queries, projections, fetch joins, grouping, and unit testing.
+- [Basic Queries](https://xavierjodoin.com/torpedoquery/core-concepts/basic-queries/)
+- [Joins](https://xavierjodoin.com/torpedoquery/core-concepts/joins/)
+- [Conditions](https://xavierjodoin.com/torpedoquery/core-concepts/conditions/)
+- [Functions](https://xavierjodoin.com/torpedoquery/core-concepts/functions/)
+- [Group By](https://xavierjodoin.com/torpedoquery/core-concepts/groupby/)
+- [Order By](https://xavierjodoin.com/torpedoquery/core-concepts/orderby/)
+- [Subqueries](https://xavierjodoin.com/torpedoquery/advanced/subqueries/)
+- [Dynamic Queries](https://xavierjodoin.com/torpedoquery/advanced/dynamic-queries/)
+- [Examples](https://xavierjodoin.com/torpedoquery/advanced/examples/)
+- [API Reference](https://xavierjodoin.com/torpedoquery/api-reference/)
+- [Contributing](https://xavierjodoin.com/torpedoquery/contributing/)
