@@ -44,7 +44,21 @@ public interface Query<T> extends ComparableFunction<T>, Cloneable {
 
     String getQuery();
 
-    String getQuery(AtomicInteger incrementor);
+    default String getQuery(AtomicInteger incrementor) {
+        return getQuery();
+    }
+
+    /**
+     * Renders the JPQL query string together with its bound parameter map for
+     * fast logging, debugging, and DB-free unit tests.
+     *
+     * @return JPQL query string, with {@code " | params=..."} appended when parameters exist
+     */
+    default String toDebugString() {
+        String ql = getQuery();
+        Map<String, Object> params = getParameters();
+        return params.isEmpty() ? ql : ql + " | params=" + params;
+    }
 
     Map<String, Object> getParameters();
 

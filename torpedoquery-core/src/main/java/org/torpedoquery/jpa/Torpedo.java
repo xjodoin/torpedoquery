@@ -18,6 +18,7 @@ package org.torpedoquery.jpa;
 import static org.torpedoquery.jpa.internal.TorpedoMagic.getTorpedoMethodHandler;
 import static org.torpedoquery.jpa.internal.TorpedoMagic.setQuery;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -66,13 +67,17 @@ import org.torpedoquery.jpa.internal.utils.WithQueryConfigurator;
  * Primary fluent entry point for building type-safe Jakarta Persistence 3.2 and
  * Hibernate 7 queries without code generation.
  *
- * <pre>{@code
- * import static org.torpedoquery.jpa.Torpedo.*;
+ * <p>Prefer the scoped {@link #query(Class, BiFunction)} API in new code,
+ * thread pools, virtual threads, and nested helper methods:</p>
  *
- * Book book = from(Book.class);
- * where(book.getTitle()).ilike().any("jpa");
- * orderBy(desc(book.getPublishedDate()).nullsLast());
- * List<Book> results = select(book).list(entityManager);
+ * <pre>{@code
+ * import static org.torpedoquery.jpa.TorpedoFunction.*;
+ *
+ * List<Book> results = Torpedo.query(Book.class, (s, book) -> {
+ *     s.where(book.getTitle()).ilike().any("jpa");
+ *     s.orderBy(desc(book.getPublishedDate()).nullsLast());
+ *     return s.select(book);
+ * }).list(entityManager);
  * }</pre>
  */
 public class Torpedo extends TorpedoFunction {
@@ -106,6 +111,23 @@ public class Torpedo extends TorpedoFunction {
     // ---- FROM / TREAT ----
 
     public static <T> T from(Class<T> entityClass) {
+        if (entityClass == null) {
+            throw new TorpedoQueryException(
+                    "Entity class must not be null. Pass a JPA @Entity class such as Torpedo.from(Book.class).");
+        }
+        if (entityClass.isPrimitive() || entityClass.isArray() || entityClass.isEnum()) {
+            throw new TorpedoQueryException(
+                    "Cannot build a query root from " + entityClass.getName()
+                            + ": expected a non-final JPA @Entity class.");
+        }
+        if (entityClass.isRecord() || Modifier.isFinal(entityClass.getModifiers())) {
+            throw new TorpedoQueryException(
+                    "Cannot proxy final class " + entityClass.getName()
+                            + ". JPA/Hibernate @Entity classes must be non-final "
+                            + "(in Kotlin, enable the kotlin-jpa / all-open compiler plugin). "
+                            + "For final @Embeddable classes or Java records, navigate properties with "
+                            + "path(entity, Entity::getEmbeddable, Embeddable::field) or stringPath(...).");
+        }
         DefaultQueryBuilder<T> queryBuilder = new DefaultQueryBuilder<>(entityClass);
         TorpedoMethodHandler handler = new TorpedoMethodHandler(queryBuilder);
         T from = TorpedoMagic.getProxyfactoryfactory().createEntityProxy(handler, entityClass);
@@ -117,6 +139,7 @@ public class Torpedo extends TorpedoFunction {
     /**
      * Downcasts a polymorphic entity proxy using standard JPA 3.2
      * {@code treat(alias as SubclassEntityName)}.
+     * Prefer {@link #treat(Object, Class)} in new code.
      *
      * @param toExtend the base entity proxy
      * @param subclass the target subtype
@@ -185,7 +208,10 @@ public class Torpedo extends TorpedoFunction {
     public static <R> Query<R> selectNew(Class<R> dtoClass, Object... values) {
         TorpedoMethodHandler methodHandler = findMethodHandler(values);
         if (methodHandler == null) {
-            throw new TorpedoQueryException("Unable to find torpedo query reference");
+            throw new TorpedoQueryException(
+                    "Unable to find an active TorpedoQuery root proxy. Start the query with "
+                            + "Torpedo.query(Entity.class, (s, root) -> ...) or Torpedo.from(Entity.class), "
+                            + "and pass the proxy (or a getter/Function derived from it) into select/where.");
         }
         DynamicInstantiationFunction<R> dyn = new DynamicInstantiationFunction<>(dtoClass);
         methodHandler.handle(new ArrayCallHandler(
@@ -202,7 +228,10 @@ public class Torpedo extends TorpedoFunction {
     private static <T> Query<T> selectWithType(Class<T> resultType, Object... values) {
         TorpedoMethodHandler methodHandler = findMethodHandler(values);
         if (methodHandler == null) {
-            throw new TorpedoQueryException("Unable to find torpedo query reference");
+            throw new TorpedoQueryException(
+                    "Unable to find an active TorpedoQuery root proxy. Start the query with "
+                            + "Torpedo.query(Entity.class, (s, root) -> ...) or Torpedo.from(Entity.class), "
+                            + "and pass the proxy (or a getter/Function derived from it) into select/where.");
         }
         final QueryBuilder root = methodHandler.getRoot();
         List<Selector> selectors = new ArrayList<>();
@@ -500,7 +529,10 @@ public class Torpedo extends TorpedoFunction {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static OnGoingLogicalCondition attachRootCondition(TorpedoMethodHandler handler, Condition condition) {
         if (handler == null) {
-            throw new TorpedoQueryException("Unable to find torpedo query reference");
+            throw new TorpedoQueryException(
+                    "Unable to find an active TorpedoQuery root proxy. Start the query with "
+                            + "Torpedo.query(Entity.class, (s, root) -> ...) or Torpedo.from(Entity.class), "
+                            + "and pass the proxy (or a getter/Function derived from it) into select/where.");
         }
         QueryBuilder root = handler.getRoot();
         LogicalCondition logical = new LogicalCondition(root, condition);

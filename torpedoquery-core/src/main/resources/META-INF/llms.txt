@@ -1,0 +1,56 @@
+# TorpedoQuery 3 — AI Agent Quick Reference
+
+Type-safe, zero-code-generation query builder for Java 17+, Jakarta Persistence 3.2, and Hibernate ORM 7.x.
+Docs: https://xavierjodoin.com/torpedoquery/ | Full LLM reference: https://xavierjodoin.com/torpedoquery/llms-full.txt
+Source: https://github.com/xjodoin/torpedoquery
+
+## Maven Coordinates
+- Core (zero Hibernate dep): `org.torpedoquery:org.torpedoquery:3.0.1`
+- Hibernate 7 extensions: `org.torpedoquery:torpedoquery-hibernate:3.0.1`
+- Spring Data JPA 4 adapter: `org.torpedoquery:torpedoquery-spring-data:3.0.1`
+
+Note: `Query.toDebugString()`, `TorpedoSession.subquery(...)`, `TorpedoSession.exists(...)`, `TorpedoSession.path(...)`, `TorpedoSession.when(...)`, and inline `filter(...)`/`caseWhen(...)` inside `select(...)` are added in `3.0.2-SNAPSHOT` (next release `3.0.2`).
+
+## Canonical Imports
+```java
+import static org.torpedoquery.jpa.TorpedoFunction.*;
+import org.torpedoquery.jpa.Query;
+import org.torpedoquery.jpa.Torpedo;
+```
+
+## Canonical Scoped Query (RECOMMENDED — safe for virtual threads & thread pools)
+```java
+List<BookSummary> rows = Torpedo.query(Book.class, (s, b) -> {
+    Author a = s.innerJoin(b.getAuthor());
+    s.ifPresent(search, q -> s.where(b.getTitle()).ilike().anyEscaped(q))
+     .ifPresent(minPages, p -> s.where(b.getPages()).gte(p));
+    s.orderBy(desc(b.getPublishedDate()).nullsLast());
+    return s.selectNew(BookSummary.class, b.getId(), b.getTitle(), a.getName());
+}).list(entityManager);
+```
+
+## DO / DON'T (Avoid 2.x Pretraining Traps)
+| DO (TorpedoQuery 3) | DON'T (Legacy 2.x / broken) |
+|---|---|
+| `jakarta.persistence.*` | `javax.persistence.*` |
+| `Torpedo.query(Book.class, (s, b) -> ...)` | Leaking static `from(...)` without executing |
+| `s.selectNew(BookRecord.class, b.getId(), b.getTitle())` | `dyn(new BookRecord(...))` |
+| `s.treat(payment, CreditCardPayment.class)` | `extend(...)` (legacy alias) |
+| `s.leftJoinFetch(b.getAuthor())` | Manual `join fetch` JPQL strings |
+| `where(b.getTitle()).ilike().anyEscaped(userInput)` | Unescaped `any(userInput)` for untrusted input |
+| `s.stringPath(a, Author::getAddress, AddressRecord::city)` | Calling getters on `final` `@Embeddable` / Java `record` |
+| `s.joinMap(b.getMetadata())` | `innerJoin(b.getMetadata())` on `Map<String, String>` |
+| `where(b.getField()).isNull()` | `where(b.getField()).eq(null)` |
+| `s.exists(s.subquery(Child.class, (sq, c) -> ...))` | Relying on implicit ThreadLocal root for correlated EXISTS |
+| Kotlin `@Entity`: enable `kotlin-jpa` (`all-open`) | Final root `@Entity` classes |
+
+## Fast DB-Free Unit Testing
+```java
+Query<Book> query = Torpedo.query(Book.class, (s, b) -> {
+    s.where(b.getTitle()).eq("JPA");
+    return s.select(b);
+});
+assertEquals("select book_0 from Book book_0 where book_0.title = :title_1", query.getQuery());
+assertEquals("JPA", query.getParameters().get("title_1"));
+// In 3.0.2+: query.toDebugString() -> "select ... | params={title_1=JPA}"
+```

@@ -213,6 +213,11 @@ public class TorpedoFunction {
 
     // ---- Dynamic instantiation ----
 
+    /**
+     * Legacy dynamic instantiation helper. Prefer {@code Torpedo.selectNew(Dto.class, ...)}
+     * (or {@code s.selectNew(Dto.class, ...)}) in new code — it avoids allocating dummy DTO
+     * instances and works with Java {@code record} compact constructors.
+     */
     public static <T> Function<T> dyn(T object) {
         final DynamicInstantiationFunction<T> dynFunction = new DynamicInstantiationFunction<>(object);
         TorpedoMethodHandler torpedoMethodHandler = getTorpedoMethodHandler();

@@ -43,6 +43,7 @@ nav:
     - Dynamic Queries: advanced/dynamic-queries.md
     - Examples: advanced/examples.md
   - API Reference: api-reference.md
+  - AI Agents & Migration: ai-agents.md
   - Contributing: contributing.md
 extra:
   social:

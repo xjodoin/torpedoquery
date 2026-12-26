@@ -1,17 +1,21 @@
 # Quick Start Guide
 
-## Basic Setup
+## Basic Setup (Recommended Scoped API)
+
+Prefer `Torpedo.query(...)` in new code — it isolates query state safely across virtual threads, thread pools, and nested helper methods:
 
 ```java
-import static org.torpedoquery.jpa.Torpedo.*;
+import static org.torpedoquery.jpa.TorpedoFunction.*;
+import org.torpedoquery.jpa.Query;
+import org.torpedoquery.jpa.Torpedo;
 ```
 
 ## Simple Select Query
 
 ```java
-Book book = from(Book.class);
-Query<Book> query = select(book);
-List<Book> books = query.list(entityManager);
+List<Book> books = Torpedo.query(Book.class, (s, book) ->
+    s.select(book)
+).list(entityManager);
 ```
 
 Generated JPQL: `select book_0 from Book book_0`
@@ -21,27 +25,28 @@ Generated JPQL: `select book_0 from Book book_0`
 Uses Jakarta Persistence 3.2 `getSingleResultOrNull()`:
 
 ```java
-Book book = from(Book.class);
-where(book.getTitle()).eq("Java Persistence 101");
-Optional<Book> result = select(book).get(entityManager);
+Optional<Book> result = Torpedo.query(Book.class, (s, book) -> {
+    s.where(book.getTitle()).eq("Java Persistence 101");
+    return s.select(book);
+}).get(entityManager);
 ```
 
 ## Record / DTO Projections (`selectNew`)
 
 ```java
-Book book = from(Book.class);
-Author author = innerJoin(book.getAuthor());
-List<BookSummary> summaries = selectNew(
-    BookSummary.class, book.getId(), book.getTitle(), author.getName()
-).list(entityManager);
+List<BookSummary> summaries = Torpedo.query(Book.class, (s, book) -> {
+    Author author = s.innerJoin(book.getAuthor());
+    return s.selectNew(BookSummary.class, book.getId(), book.getTitle(), author.getName());
+}).list(entityManager);
 ```
 
 ## Fetch Joins (Avoiding N+1)
 
 ```java
-Book book = from(Book.class);
-leftJoinFetch(book.getAuthor());
-List<Book> books = select(book).list(entityManager);
+List<Book> books = Torpedo.query(Book.class, (s, book) -> {
+    s.leftJoinFetch(book.getAuthor());
+    return s.select(book);
+}).list(entityManager);
 ```
 
 Generated JPQL: `select book_0 from Book book_0 left join fetch book_0.author`
@@ -49,11 +54,12 @@ Generated JPQL: `select book_0 from Book book_0 left join fetch book_0.author`
 ## Grouping, Having, and Ordering
 
 ```java
-Book book = from(Book.class);
-Author author = innerJoin(book.getAuthor());
-groupBy(author.getName()).having(count(book)).gte(2L);
-orderBy(desc(count(book)), asc(author.getName()).nullsLast());
-List<Object[]> results = select(author.getName(), count(book)).list(entityManager);
+List<Object[]> results = Torpedo.query(Book.class, (s, book) -> {
+    Author author = s.innerJoin(book.getAuthor());
+    s.groupBy(author.getName()).having(count(book)).gte(2L);
+    s.orderBy(desc(count(book)), asc(author.getName()).nullsLast());
+    return s.select(author.getName(), count(book));
+}).list(entityManager);
 ```
 
 Generated JPQL:
@@ -66,12 +72,23 @@ having count(book_0) >= :function_2
 order by count(book_0) desc,author_1.name asc nulls last
 ```
 
-## Scoped Sessions (Virtual Threads & Thread Pools)
+## Testing Queries Without a Database
+
+TorpedoQuery builds JPQL and parameter maps without requiring Hibernate or an `EntityManager`, so unit tests run in milliseconds:
 
 ```java
-List<Book> results = Torpedo.query(Book.class, (s, b) -> {
-    s.where(b.getTitle()).ilike().any("jpa");
-    s.orderBy(desc(b.getPublishedDate()).nullsLast());
-    return s.select(b);
-}).list(entityManager);
+Query<Book> query = Torpedo.query(Book.class, (s, book) -> {
+    s.where(book.getTitle()).ilike().anyEscaped("jpa");
+    s.orderBy(desc(book.getPublishedDate()).nullsLast());
+    return s.select(book);
+});
+
+assertEquals(
+    "select book_0 from Book book_0 where lower(book_0.title) like lower(:title_1) escape '!' order by book_0.publishedDate desc nulls last",
+    query.getQuery()
+);
+assertEquals("%jpa%", query.getParameters().get("title_1"));
+
+// In 3.0.2+, inspect JPQL + parameters together:
+// query.toDebugString()
 ```
