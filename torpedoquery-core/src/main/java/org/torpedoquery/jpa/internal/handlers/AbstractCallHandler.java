@@ -73,8 +73,18 @@ public abstract class AbstractCallHandler<T> {
 			proxy = methodCall.getProxy();
 			queryBuilder = proxyQueryBuilders.get(proxy);
 			selector = new SimpleMethodCallSelector(queryBuilder, methodCall);
+		} else if (param == null) {
+			throw new TorpedoQueryException(
+					"Unsupported parameter: null — no entity getter call was recorded. Common fixes: "
+							+ "(1) use .isNull() / .isNotNull() instead of .eq(null), "
+							+ "(2) use path(...) / stringPath(...) for final @Embeddable or Java record fields, "
+							+ "(3) ensure the object is a proxy from from()/join() rather than a plain entity, or "
+							+ "(4) extract inline conditions to a local variable before select(...).");
 		} else {
-			throw new TorpedoQueryException("Unsupported parameter : " + param);
+			throw new TorpedoQueryException(
+					"Unsupported parameter: " + param + " (" + param.getClass().getName() + ") — "
+							+ "expected a proxy entity, getter call on a proxy, Function, or subquery. "
+							+ "Wrap literal values with constant(value).");
 		}
 
 		return valueHandler.handle(proxy, queryBuilder, selector);

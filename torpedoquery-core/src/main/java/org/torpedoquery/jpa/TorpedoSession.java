@@ -17,6 +17,8 @@ package org.torpedoquery.jpa;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 import org.torpedoquery.jpa.internal.TorpedoMagic;
 import org.torpedoquery.jpa.internal.TorpedoProxy;
@@ -192,6 +194,108 @@ public class TorpedoSession implements AutoCloseable {
     public <V, T extends Comparable<V>> OnGoingComparableCondition<V> condition(T object) {
         activate();
         return Torpedo.condition(object);
+    }
+
+    public <V, T extends Comparable<V>> OnGoingComparableCondition<V> condition(ComparableFunction<T> function) {
+        activate();
+        return Torpedo.condition(function);
+    }
+
+    public OnGoingStringCondition<String> condition(Function<String> function) {
+        activate();
+        return Torpedo.condition(function);
+    }
+
+    public <T> OnGoingCollectionCondition<T> condition(Collection<T> object) {
+        activate();
+        return Torpedo.condition(object);
+    }
+
+    public OnGoingLogicalCondition exists(Query<?> subQuery) {
+        activate();
+        return Torpedo.exists(currentProxy, subQuery);
+    }
+
+    public OnGoingLogicalCondition notExists(Query<?> subQuery) {
+        activate();
+        return Torpedo.notExists(currentProxy, subQuery);
+    }
+
+    /**
+     * Builds a correlated or uncorrelated subquery in a nested {@link TorpedoSession}
+     * and automatically restores the enclosing session on return.
+     */
+    public <S, R> Query<R> subquery(Class<S> entityClass, BiFunction<TorpedoSession, S, Query<R>> builder) {
+        try (TorpedoSession sub = new TorpedoSession()) {
+            S subRoot = sub.from(entityClass);
+            return builder.apply(sub, subRoot);
+        }
+    }
+
+    public <K, V> MapJoin<K, V> joinMap(Map<K, V> map) {
+        activate();
+        return Torpedo.joinMap(map);
+    }
+
+    public <T, R> ComparableFunction<R> path(T entity, SerializableFunction<T, R> getter) {
+        activate();
+        return Torpedo.path(entity, getter);
+    }
+
+    public <T, U, R> ComparableFunction<R> path(T entity,
+                                                SerializableFunction<T, U> first,
+                                                SerializableFunction<U, R> second) {
+        activate();
+        return Torpedo.path(entity, first, second);
+    }
+
+    public <T, U, V, R> ComparableFunction<R> path(T entity,
+                                                   SerializableFunction<T, U> first,
+                                                   SerializableFunction<U, V> second,
+                                                   SerializableFunction<V, R> third) {
+        activate();
+        return Torpedo.path(entity, first, second, third);
+    }
+
+    public <T> Function<String> stringPath(T entity, SerializableFunction<T, String> getter) {
+        activate();
+        return Torpedo.stringPath(entity, getter);
+    }
+
+    public <T, U> Function<String> stringPath(T entity,
+                                              SerializableFunction<T, U> first,
+                                              SerializableFunction<U, String> second) {
+        activate();
+        return Torpedo.stringPath(entity, first, second);
+    }
+
+    public <T, U, V> Function<String> stringPath(T entity,
+                                                 SerializableFunction<T, U> first,
+                                                 SerializableFunction<U, V> second,
+                                                 SerializableFunction<V, String> third) {
+        activate();
+        return Torpedo.stringPath(entity, first, second, third);
+    }
+
+    public TorpedoSession when(boolean condition, Runnable action) {
+        if (condition) {
+            activate();
+            action.run();
+        }
+        return this;
+    }
+
+    public <T> TorpedoSession ifPresent(T value, Consumer<T> action) {
+        if (value != null && (!(value instanceof String s) || !s.isBlank())) {
+            activate();
+            action.accept(value);
+        }
+        return this;
+    }
+
+    public OnGoingLogicalCondition not(OnGoingLogicalCondition condition) {
+        activate();
+        return Torpedo.not(condition);
     }
 
     public OnGoingGroupByCondition groupBy(Object... values) {

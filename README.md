@@ -49,36 +49,45 @@ Write refactoring-safe JPQL/HQL directly against your entity classes using Java 
 
 ### Example Queries
 
+Prefer the scoped `Torpedo.query(...)` API for virtual-thread-safe, leak-free query building:
+
 ```java
-import static org.torpedoquery.jpa.Torpedo.*;
+import static org.torpedoquery.jpa.TorpedoFunction.*;
+import org.torpedoquery.jpa.Torpedo;
 
-// Simple query returning Optional<Book> (uses JPA 3.2 getSingleResultOrNull())
-Book book = from(Book.class);
-where(book.getTitle()).ilike().any("persistence");
-orderBy(desc(book.getPublishedDate()).nullsLast());
-Optional<Book> single = select(book).get(entityManager);
-
-// Record DTO projection with inner join (no dummy object allocation)
-Book b = from(Book.class);
-Author a = innerJoin(b.getAuthor());
-where(b.getStatus()).eq(BookStatus.PUBLISHED);
-List<BookSummary> summaries = selectNew(
-    BookSummary.class, b.getId(), b.getTitle(), a.getName()
-).list(entityManager);
-
-// Scoped session (recommended for virtual threads & thread pools)
-List<Book> results = Torpedo.query(Book.class, (s, root) -> {
-    s.leftJoinFetch(root.getAuthor());
-    s.where(root.getPages()).gte(200);
-    s.orderBy(asc(root.getTitle()));
-    return s.select(root);
+// Scoped query with case-insensitive search and optional filters
+List<Book> results = Torpedo.query(Book.class, (s, b) -> {
+    s.leftJoinFetch(b.getAuthor());
+    s.ifPresent(search, q -> s.where(b.getTitle()).ilike().anyEscaped(q))
+     .ifPresent(minPages, p -> s.where(b.getPages()).gte(p));
+    s.orderBy(desc(b.getPublishedDate()).nullsLast());
+    return s.select(b);
 }).list(entityManager);
 
-// Join returning Object[]
-Entity entity = from(Entity.class);
-SubEntity subEntity = innerJoin(entity.getSubEntities());
-Query<Object[]> joinQuery = select(entity.getCode(), subEntity.getName());
+// Record DTO projection with inner join (no dummy object allocation)
+List<BookSummary> summaries = Torpedo.query(Book.class, (s, b) -> {
+    Author a = s.innerJoin(b.getAuthor());
+    s.where(b.getStatus()).eq(BookStatus.PUBLISHED);
+    return s.selectNew(BookSummary.class, b.getId(), b.getTitle(), a.getName());
+}).list(entityManager);
+
+// Fast DB-free JPQL unit test
+Query<Book> query = Torpedo.query(Book.class, (s, b) -> {
+    s.where(b.getTitle()).eq("Java Persistence 101");
+    return s.select(b);
+});
+assertEquals("select book_0 from Book book_0 where book_0.title = :title_1", query.getQuery());
+assertEquals("Java Persistence 101", query.getParameters().get("title_1"));
 ```
+
+## AI Agents & LLM Docs
+
+TorpedoQuery's zero-codegen design lets AI coding agents read your `@Entity` classes and generate valid queries on the first try — no `QBook` or `Book_` metamodel required.
+
+- **Agent Skill:** `npx skills add xjodoin/torpedoquery` ([`skills/torpedoquery/SKILL.md`](skills/torpedoquery/SKILL.md))
+- **`llms.txt`:** [https://xavierjodoin.com/torpedoquery/llms.txt](https://xavierjodoin.com/torpedoquery/llms.txt)
+- **`llms-full.txt`:** [https://xavierjodoin.com/torpedoquery/llms-full.txt](https://xavierjodoin.com/torpedoquery/llms-full.txt)
+- **Guide & 2.x → 3.x DO/DON'T table:** [https://xavierjodoin.com/torpedoquery/ai-agents/](https://xavierjodoin.com/torpedoquery/ai-agents/)
 
 ## Modules
 

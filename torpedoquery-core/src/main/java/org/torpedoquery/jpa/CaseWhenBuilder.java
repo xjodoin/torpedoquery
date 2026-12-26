@@ -91,7 +91,7 @@ public class CaseWhenBuilder<T> {
         }
         TorpedoMethodHandler handler = TorpedoMagic.getTorpedoMethodHandler(value);
         if (handler != null) {
-            if (!handler.getMethods().isEmpty() || value instanceof TorpedoProxy) {
+            if (value instanceof TorpedoProxy || isPendingMethodCallResult(value, handler.getMethods().peekFirst())) {
                 Selector<?> captured = handler.handle(new SelectorCaptureHandler(value));
                 if (captured != null) {
                     if (proxy == null) {
@@ -105,6 +105,21 @@ public class CaseWhenBuilder<T> {
             return new RawJpqlSelector<>("null");
         }
         return new LiteralValueSelector<>(new ValueParameter<>("case", value));
+    }
+
+    private static boolean isPendingMethodCallResult(Object value, MethodCall call) {
+        if (call == null) {
+            return false;
+        }
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof org.torpedoquery.jpa.internal.utils.ProxyFactoryFactory.TorpedoHandlerAware
+                && !(value instanceof TorpedoProxy)) {
+            return true;
+        }
+        Class<?> rt = call.getMethod().getReturnType();
+        return rt.isPrimitive() && value.equals(org.torpedoquery.jpa.internal.utils.Defaults.defaultValue(rt));
     }
 
     private static final class SelectorCaptureHandler extends AbstractCallHandler<Selector<?>>

@@ -197,6 +197,27 @@ class Hibernate7ExtensionsIntegrationTest {
     }
 
     @Test
+    void inlineAggregateFilterInsideSelect() {
+        try (Session session = sessionFactory.openSession()) {
+            Sale s = from(Sale.class);
+            groupBy(s.getRegion());
+            orderBy(asc(s.getRegion()));
+
+            Query<Object[]> query = select(
+                    s.getRegion(),
+                    count(s),
+                    HibernateTorpedo.filter(count(s), condition(s.getAmount()).gte(new BigDecimal("500.00")))
+            );
+            List<Object[]> rows = HibernateTorpedo.list(query, session);
+            assertEquals(2, rows.size());
+            assertEquals("EU", rows.get(0)[0]);
+            assertEquals(1L, rows.get(0)[2]);
+            assertEquals("NA", rows.get(1)[0]);
+            assertEquals(1L, rows.get(1)[2]);
+        }
+    }
+
+    @Test
     void cteWithNonRecursiveQuery() {
         try (Session session = sessionFactory.openSession()) {
             Sale s = from(Sale.class);

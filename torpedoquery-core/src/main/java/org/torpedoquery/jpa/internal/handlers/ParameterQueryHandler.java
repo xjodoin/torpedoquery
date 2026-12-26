@@ -51,24 +51,33 @@ public class ParameterQueryHandler<T> implements QueryHandler<Parameter<T>> {
 	/** {@inheritDoc} */
 	@Override
 	public Parameter<T> handleCall(Map<Object, QueryBuilder<?>> proxyQueryBuilders, Deque<MethodCall> methods) {
-
-		if (!methods.isEmpty()) {
-			MethodCall pollFirst = methods.pollFirst();
-			return new SelectorParameter<>(new SimpleMethodCallSelector<T>(proxyQueryBuilders.get(pollFirst.getProxy()), pollFirst));
+		if (value instanceof Query) {
+			return new SubqueryValueParameters<>((Query) value);
 		}
-        else if (value instanceof Query) {
-            return new SubqueryValueParameters<>((Query) value);
-        }
-		else if (value instanceof Function) {
+		if (value instanceof Function) {
 			return new SelectorParameter<>((Selector) value);
 		}
-		else if (value instanceof org.torpedoquery.jpa.internal.TorpedoProxy proxy) {
+		if (value instanceof org.torpedoquery.jpa.internal.TorpedoProxy proxy) {
 			QueryBuilder<?> otherBuilder = proxy.getTorpedoMethodHandler().getQueryBuilder(proxy);
 			return new SelectorParameter<>(new org.torpedoquery.jpa.internal.selectors.ObjectSelector<>(otherBuilder));
 		}
-		else {
-			return new ValueParameter<>(paramName, value);
+		if (!methods.isEmpty() && isMethodCallResult(value, methods.peekFirst())) {
+			MethodCall pollFirst = methods.pollFirst();
+			return new SelectorParameter<>(new SimpleMethodCallSelector<T>(proxyQueryBuilders.get(pollFirst.getProxy()), pollFirst));
 		}
+		return new ValueParameter<>(paramName, value);
+	}
+
+	private static boolean isMethodCallResult(Object value, MethodCall call) {
+		if (value == null) {
+			return true;
+		}
+		if (value instanceof org.torpedoquery.jpa.internal.utils.ProxyFactoryFactory.TorpedoHandlerAware
+				&& !(value instanceof org.torpedoquery.jpa.internal.TorpedoProxy)) {
+			return true;
+		}
+		Class<?> rt = call.getMethod().getReturnType();
+		return rt.isPrimitive() && value.equals(org.torpedoquery.jpa.internal.utils.Defaults.defaultValue(rt));
 	}
 
 }
