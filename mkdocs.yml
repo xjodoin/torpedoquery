@@ -1,8 +1,10 @@
 site_name: TorpedoQuery
-site_description: 'Simple and powerful query builder for JPA/Hibernate applications'
-site_url: 'https://xjodoin.github.io/torpedoquery'
+site_description: 'Type-safe Jakarta Persistence 3.2 and Hibernate ORM 7 query builder without code generation'
+site_url: 'https://xavierjodoin.com/torpedoquery/'
+site_author: 'Xavier Jodoin'
 repo_name: 'xjodoin/torpedoquery'
 repo_url: 'https://github.com/xjodoin/torpedoquery'
+copyright: 'Copyright &copy; 2011-2026 <a href="https://xavierjodoin.com">Xavier Jodoin</a>'
 theme:
   name: material
   palette:
@@ -46,6 +48,8 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/xjodoin/torpedoquery
+    - icon: fontawesome/solid/globe
+      link: https://xavierjodoin.com
   version:
     provider: mike
   analytics:

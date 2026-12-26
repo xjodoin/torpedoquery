@@ -1,6 +1,8 @@
 # TorpedoQuery 3.0
 
-Type-safe, zero-code-generation query builder for **Jakarta Persistence 3.2** and **Hibernate ORM 7.x**.
+Type-safe, zero-code-generation query builder for **Jakarta Persistence 3.2** and **Hibernate ORM 7.x**, maintained by [Xavier Jodoin](https://xavierjodoin.com).
+
+**Site:** [https://xavierjodoin.com/torpedoquery/](https://xavierjodoin.com/torpedoquery/) | **Source:** [github.com/xjodoin/torpedoquery](https://github.com/xjodoin/torpedoquery)
 
 - **Java 17+** baseline with **ByteBuddy** proxies (no `javax.persistence`, no Javassist, no `java.desktop`).
 - **Strict JPQL 3.2 compliance** verified end-to-end against Hibernate ORM 7.4 (`hibernate.jpa.compliance.query=true`).

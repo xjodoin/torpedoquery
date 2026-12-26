@@ -12,7 +12,7 @@
     <inceptionYear>2011</inceptionYear>
 
     <name>TorpedoQuery Parent</name>
-    <url>https://github.com/xjodoin/torpedoquery</url>
+    <url>https://xavierjodoin.com/torpedoquery/</url>
     <description>Type-safe Jakarta Persistence and Hibernate query builder without code generation</description>
 
     <licenses>
@@ -27,6 +27,7 @@
         <developer>
             <id>xjodoin</id>
             <name>Xavier Jodoin</name>
+            <url>https://xavierjodoin.com</url>
         </developer>
     </developers>
 

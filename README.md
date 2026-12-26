@@ -1,10 +1,13 @@
 # TorpedoQuery
 
 [![Maven Central](https://img.shields.io/maven-central/v/org.torpedoquery/org.torpedoquery.svg)](https://central.sonatype.com/artifact/org.torpedoquery/org.torpedoquery)
+[![Documentation](https://img.shields.io/badge/docs-xavierjodoin.com%2Ftorpedoquery-blue)](https://xavierjodoin.com/torpedoquery/)
 [![License](https://img.shields.io/github/license/xjodoin/torpedoquery.svg)](https://github.com/xjodoin/torpedoquery/blob/master/LICENSE)
 
 Type-safe, zero-code-generation query builder for **Jakarta Persistence 3.2** and **Hibernate ORM 7.x**.
 Write refactoring-safe JPQL/HQL directly against your entity classes using Java 17+ — no annotation processors, no metamodel codegen, no string concatenation.
+
+**Documentation:** [https://xavierjodoin.com/torpedoquery/](https://xavierjodoin.com/torpedoquery/) | **Maintained by:** [Xavier Jodoin](https://xavierjodoin.com)
 
 ## What's New in 3.0
 
