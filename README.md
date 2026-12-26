@@ -43,7 +43,7 @@ Write refactoring-safe JPQL/HQL directly against your entity classes using Java 
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>org.torpedoquery</artifactId>
-    <version>3.0.0</version>
+    <version>3.0.1</version>
 </dependency>
 ```
 

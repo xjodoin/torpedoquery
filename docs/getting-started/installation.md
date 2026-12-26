@@ -8,7 +8,7 @@ TorpedoQuery 3.0 targets **Java 17+**, **Jakarta Persistence 3.2**, and works wi
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>org.torpedoquery</artifactId>
-    <version>3.0.0</version>
+    <version>3.0.1</version>
 </dependency>
 ```
 
@@ -19,21 +19,21 @@ Optional extensions:
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>torpedoquery-hibernate</artifactId>
-    <version>3.0.0</version>
+    <version>3.0.1</version>
 </dependency>
 
 <!-- Spring Data JPA 4 adapter (Page, Slice, Pageable, Sort) -->
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>torpedoquery-spring-data</artifactId>
-    <version>3.0.0</version>
+    <version>3.0.1</version>
 </dependency>
 ```
 
 ## Gradle
 
 ```groovy
-implementation 'org.torpedoquery:org.torpedoquery:3.0.0'
+implementation 'org.torpedoquery:org.torpedoquery:3.0.1'
 ```
 
 ## Requirements
