@@ -139,6 +139,39 @@ public class JPAFunctionTest {
 				select.getQuery());
 	}
 
+	@Test
+	public void testCoalesceSumFunction_BigDecimal() {
+		Entity from = from(Entity.class);
+		Function<BigDecimal> sum = sum(from.getBigDecimalField());
+		Function<BigDecimal> coalesce = coalesce(sum, from.getBigDecimalField2());
+		Query<BigDecimal> select = select(coalesce);
+		assertEquals(
+				"select coalesce(sum(entity_0.bigDecimalField),entity_0.bigDecimalField2) from Entity entity_0",
+				select.getQuery());
+	}
+
+	@Test
+	public void testCoalesceFieldAndSumFunction_BigDecimal() {
+		Entity from = from(Entity.class);
+		Function<BigDecimal> coalesce = coalesce(from.getBigDecimalField2(), sum(from.getBigDecimalField()));
+		Query<BigDecimal> select = select(coalesce);
+		assertEquals(
+				"select coalesce(entity_0.bigDecimalField2,sum(entity_0.bigDecimalField)) from Entity entity_0",
+				select.getQuery());
+	}
+
+	@Test
+	public void testCoalesceSumFunctions_BigDecimal() {
+		Entity from = from(Entity.class);
+		Function<BigDecimal> sum = sum(from.getBigDecimalField());
+		Function<BigDecimal> sum2 = sum(from.getBigDecimalField2());
+		Function<BigDecimal> coalesce = coalesce(sum, sum2);
+		Query<BigDecimal> select = select(coalesce);
+		assertEquals(
+				"select coalesce(sum(entity_0.bigDecimalField),sum(entity_0.bigDecimalField2)) from Entity entity_0",
+				select.getQuery());
+	}
+
 	/**
 	 * <p>testDistinctEntity.</p>
 	 */
