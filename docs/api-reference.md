@@ -24,11 +24,22 @@ import static org.torpedoquery.jpa.Torpedo.*;
 | `innerJoin(Object object)` | Creates an inner join with the specified relation |
 | `leftJoin(Object object)` | Creates a left join with the specified relation |
 | `rightJoin(Object object)` | Creates a right join with the specified relation |
-| `with(OnGoingLogicalCondition condition)` | Adds a condition to a join (WITH clause) |
-| `with(Object value)` | Starts building a WITH condition on a joined relation |
+| `with(OnGoingLogicalCondition condition)` | Adds a condition to a join (emits standard JPQL `ON` clause) |
+| `with(Object value)` | Starts building a join condition on a joined relation (emits standard JPQL `ON` clause) |
 | `groupBy(Object... groups)` | Creates a GROUP BY clause for the specified fields |
 | `orderBy(Object... orders)` | Creates an ORDER BY clause for the specified fields |
-| `extend(Object proxy, Class<T> subType)` | Extends a proxy to a subtype to access subtype-specific methods |
+| `extend(Object proxy, Class<T> subType)` | Alias for `treat(...)` (emits JPA 3.2 `treat(alias as Subclass)`) |
+| `treat(Object proxy, Class<T> subType)` | Downcasts a polymorphic entity proxy using standard JPA 3.2 `treat(alias as Subclass)` |
+| `selectNew(Class<R> dtoClass, Object... values)` | Record- and DTO-friendly constructor projection (no dummy instance allocation) |
+| `innerJoinFetch(Object object)` / `leftJoinFetch(Object object)` / `rightJoinFetch(Object object)` | Fetch joins to prevent N+1 queries (automatically stripped in derived `count()` queries) |
+| `joinMap(Map<K, V> map)` | Joins a `Map` element collection (including `Map<String, String>`) with type-safe `key()` / `value()` / `entry()` |
+| `exists(Query<?> subQuery)` / `exists(Object owner, Query<?> subQuery)` | Correlated `EXISTS` subquery condition |
+| `notExists(Query<?> subQuery)` / `notExists(Object owner, Query<?> subQuery)` | Correlated `NOT EXISTS` subquery condition |
+| `not(OnGoingLogicalCondition condition)` | Unary logical negation (`not ( ... )`) |
+| `caseWhen()` / `caseWhen(OnGoingLogicalCondition)` | Fluent `CASE WHEN ... THEN ... ELSE ... END` expression builder |
+| `update(T proxy)` / `delete(T proxy)` | Type-safe bulk JPQL `UPDATE` and `DELETE` queries |
+| `query(Class<T>, BiFunction<TorpedoSession, T, Query<R>>)` | Scoped, leak-free query builder for virtual threads and thread pools |
+| `path(...)` / `stringPath(...)` | Method-reference navigation for `@Embeddable` Java `record`s and `final` classes |
 | `dyn(Object constructor)` | Creates a dynamic instantiation expression (for custom result mapping) |
 | `param(Object value)` | Used inside dyn() to specify constructor parameters |
 | `and(OnGoingLogicalCondition... conditions)` | Combines conditions with AND |

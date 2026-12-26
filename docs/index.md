@@ -1,51 +1,28 @@
-# TorpedoQuery
+# TorpedoQuery 3.0
 
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/org.torpedoquery/org.torpedoquery/badge.svg)](https://maven-badges.herokuapp.com/maven-central/org.torpedoquery/org.torpedoquery)
-[![license](https://img.shields.io/github/license/xjodoin/torpedoquery.svg)](https://github.com/xjodoin/torpedoquery/blob/master/LICENSE)
+Type-safe, zero-code-generation query builder for **Jakarta Persistence 3.2** and **Hibernate ORM 7.x**, maintained by [Xavier Jodoin](https://xavierjodoin.com).
 
-TorpedoQuery is a simple and powerful query builder for your Java projects. It can be used with any existing Hibernate or JPA application.
+**Site:** [https://xavierjodoin.com/torpedoquery/](https://xavierjodoin.com/torpedoquery/) | **Source:** [github.com/xjodoin/torpedoquery](https://github.com/xjodoin/torpedoquery)
 
-Stop wasting your time maintaining complex HQL queries and start today with the new generation of query builders.
-
-## Why TorpedoQuery?
-
-- **Type-safe**: Leverage Java's type system to avoid runtime errors
-- **Refactoring-friendly**: Changes to your entity model are immediately reflected in your queries
-- **Intuitive API**: Chain methods naturally to build complex queries
-- **Integration-ready**: Works with existing JPA/Hibernate infrastructure
-- **Zero configuration**: Simply import the library and start using it
+- **Java 17+** baseline with **ByteBuddy** proxies (no `javax.persistence`, no Javassist, no `java.desktop`).
+- **Strict JPQL 3.2 compliance** verified end-to-end against Hibernate ORM 7.4 (`hibernate.jpa.compliance.query=true`).
+- **Optional modules** for Hibernate 7 power features (`torpedoquery-hibernate`) and Spring Data JPA 4 (`torpedoquery-spring-data`).
+- **Benchmarked** with JMH against JPA Criteria API and raw JPQL.
 
 ## Quick Example
 
 ```java
-// Import the static methods
 import static org.torpedoquery.jpa.Torpedo.*;
 
-// Create a simple query
-Entity entity = from(Entity.class);
-where(entity.getCode()).eq("mycode");
-Query<Entity> query = select(entity);
+Book b = from(Book.class);
+Author a = innerJoin(b.getAuthor());
+where(b.getTitle()).ilike().any("jpa")
+    .and(b.getPages()).gte(200);
+orderBy(desc(b.getPublishedDate()).nullsLast());
 
-// Execute the query using your EntityManager
-List<Entity> results = query.list(entityManager);
+List<BookSummary> summaries = selectNew(
+    BookSummary.class, b.getId(), b.getTitle(), a.getName()
+).list(entityManager);
 ```
 
-## Features
-
-- Create queries with a fluent, type-safe API
-- Support for all major JPA operations:
-  - SELECT, FROM, WHERE, JOIN, GROUP BY, ORDER BY
-  - Subqueries
-  - Functions (COUNT, SUM, AVG, etc.)
-  - Dynamic query building
-- Integration with standard JPA EntityManager
-- Minimal dependencies
-- Small footprint
-
-## Getting Started
-
-Check out the [Quick Start](getting-started/quick-start.md) guide to begin using TorpedoQuery in your application.
-
-## Security
-
-To report a security vulnerability, please use the [Tidelift security contact](https://tidelift.com/security). Tidelift will coordinate the fix and disclosure.
+See [Installation](getting-started/installation.md) and [Quick Start](getting-started/quick-start.md) to get started.

@@ -67,7 +67,7 @@ public class UserSearchService {
         Long totalCount = countQuery.get(entityManager);
         
         // Execute paginated query
-        javax.persistence.Query jpaQuery = entityManager.createQuery(query.getQuery());
+        jakarta.persistence.Query jpaQuery = entityManager.createQuery(query.getQuery());
         
         // Apply parameters
         for (Map.Entry<String, Object> entry : query.getParameters().entrySet()) {
@@ -387,7 +387,7 @@ public class GenericSearchService<T> {
         
         // Execute query with limit
         Query<T> query = select(entity);
-        javax.persistence.Query jpaQuery = entityManager.createQuery(query.getQuery());
+        jakarta.persistence.Query jpaQuery = entityManager.createQuery(query.getQuery());
         
         // Apply parameters
         for (Map.Entry<String, Object> entry : query.getParameters().entrySet()) {

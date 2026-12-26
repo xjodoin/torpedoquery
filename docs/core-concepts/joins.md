@@ -109,9 +109,9 @@ Query<Entity> query = select(entity);
 
 Generated HQL: `SELECT entity_0 FROM Entity entity_0 INNER JOIN entity_0.subEntities subEntity_1 WHERE subEntity_1.code = :code_2`
 
-## WITH Clause (Join Conditions)
+## Join Conditions (`with` → standard JPQL `ON`)
 
-The WITH clause allows you to specify conditions directly on the join:
+The `with(...)` API lets you specify conditions directly on a join (in TorpedoQuery 3.0, it emits standard JPQL `ON` clauses compatible with strict JPA 3.2 compliance):
 
 ```java
 Entity entity = from(Entity.class);
@@ -121,9 +121,9 @@ with(subEntity.getCode()).eq("test");
 Query<Entity> query = select(entity);
 ```
 
-Generated HQL: `SELECT entity_0 FROM Entity entity_0 INNER JOIN entity_0.subEntities subEntity_1 WITH subEntity_1.code = :code_2`
+Generated JPQL: `select entity_0 from Entity entity_0 inner join entity_0.subEntities subEntity_1 on subEntity_1.code = :code_2`
 
-### Complex WITH Conditions
+### Complex Join Conditions
 
 You can create complex join conditions:
 
@@ -137,7 +137,20 @@ with(withCondition);
 Query<SubEntity> query = select(subEntity);
 ```
 
-Generated HQL: `SELECT subEntity_1 FROM Entity entity_0 INNER JOIN entity_0.subEntities subEntity_1 WITH ( subEntity_1.code = :code_2 OR subEntity_1.code = :code_3 )`
+Generated JPQL: `select subEntity_1 from Entity entity_0 inner join entity_0.subEntities subEntity_1 on ( subEntity_1.code = :code_2 or subEntity_1.code = :code_3 )`
+
+## Fetch Joins (Avoiding N+1 Queries)
+
+Use `leftJoinFetch`, `innerJoinFetch`, or `rightJoinFetch` to eagerly load associations:
+
+```java
+Book book = from(Book.class);
+leftJoinFetch(book.getAuthor());
+
+Query<Book> query = select(book);
+```
+
+Generated JPQL: `select book_0 from Book book_0 left join fetch book_0.author` (fetch is automatically stripped when calling `query.count(entityManager)`).
 
 ## Custom Entity Joins
 
@@ -170,15 +183,21 @@ Generated HQL: `SELECT entity_0 FROM Entity entity_0 INNER JOIN Entity2 entity2_
 
 ## Joining Maps
 
-You can also join with map collections:
+You can join entity maps with `innerJoin(...)`, or `@ElementCollection` maps with `final` key/value types (such as `Map<String, String>`) using `joinMap(...)`:
 
 ```java
 Entity entity = from(Entity.class);
 SubEntity innerJoin = innerJoin(entity.getSubEntityMap());
 Query<SubEntity> query = select(innerJoin);
+
+// Element collection Map<String, String>
+Book book = from(Book.class);
+MapJoin<String, String> meta = joinMap(book.getMetadata());
+where(meta.key()).eq("edition");
+Query<Object[]> metaQuery = select(book.getTitle(), meta.value());
 ```
 
-Generated HQL: `SELECT subEntity_1 FROM Entity entity_0 INNER JOIN entity_0.subEntityMap subEntity_1`
+Generated JPQL: `select subEntity_1 from Entity entity_0 inner join entity_0.subEntityMap subEntity_1`
 
 ## Advanced Example
 

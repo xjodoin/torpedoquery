@@ -4,3 +4,4 @@ target
 .idea
 META-INF/MANIFEST.MF
 .project
+dependency-reduced-pom.xml
