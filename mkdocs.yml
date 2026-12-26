@@ -50,8 +50,6 @@ extra:
       link: https://github.com/xjodoin/torpedoquery
     - icon: fontawesome/solid/globe
       link: https://xavierjodoin.com
-  version:
-    provider: mike
   analytics:
     provider: google
     property: G-LMLF9XGDMZ  

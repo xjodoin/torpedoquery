@@ -32,4 +32,4 @@ jobs:
 
       - name: Build Javadocs
         if: matrix.java-version == '21'
-        run: mvn -B javadoc:jar -DskipTests -pl torpedoquery-core,torpedoquery-hibernate,torpedoquery-spring-data
+        run: mvn -B package javadoc:jar -DskipTests -pl torpedoquery-core,torpedoquery-hibernate,torpedoquery-spring-data
