@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and package release artifacts without signing or publishing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate publishing secrets
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for var in CENTRAL_USERNAME CENTRAL_PASSWORD GPG_PRIVATE_KEY; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required repository secret: ${var}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the missing secrets under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Set up JDK 21 (dry-run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Set up JDK 21 (publish)
+        if: github.event_name == 'push' || !inputs.dry_run
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+
+      - name: Validate version
+        run: |
+          POM_VERSION="$(mvn -B -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          echo "RELEASE_VERSION=${POM_VERSION}" >> "$GITHUB_ENV"
+          echo "Detected project version: ${POM_VERSION}"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$TAG_VERSION" != "$POM_VERSION" ]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} (version ${TAG_VERSION}) does not match pom.xml version ${POM_VERSION}"
+              exit 1
+            fi
+            if [[ "$POM_VERSION" == *-SNAPSHOT ]]; then
+              echo "::error::Refusing to release SNAPSHOT version: ${POM_VERSION}"
+              exit 1
+            fi
+          fi
+
+      - name: Build and verify all modules
+        run: mvn -B clean verify
+
+      - name: Package release artifacts (dry-run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: mvn -B verify -DskipTests -DperformRelease=true -Dgpg.skip=true -pl '!torpedoquery-benchmarks'
+
+      - name: Publish to Maven Central
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B deploy -DskipTests -DperformRelease=true -pl '!torpedoquery-benchmarks'
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "TorpedoQuery ${RELEASE_VERSION}" \
+            --generate-notes \
+            "torpedoquery-core/target/org.torpedoquery-${RELEASE_VERSION}.jar" \
+            "torpedoquery-hibernate/target/torpedoquery-hibernate-${RELEASE_VERSION}.jar" \
+            "torpedoquery-spring-data/target/torpedoquery-spring-data-${RELEASE_VERSION}.jar"
