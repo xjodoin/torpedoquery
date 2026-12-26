@@ -66,7 +66,7 @@ Generated HQL: `SELECT entity_0.subEntity.code FROM Entity entity_0`
 Entity entity = from(Entity.class);
 where(entity.getId()).eq("123");
 Query<Entity> query = select(entity);
-Entity result = query.get(entityManager);
+Optional<Entity> result = query.get(entityManager);
 ```
 
 ### Getting Multiple Results

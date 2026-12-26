@@ -166,7 +166,7 @@ orderBy(entity.getName());  // Always include ordering for consistent pagination
 Query<Entity> query = select(entity);
 
 // Apply pagination in your EntityManager query
-javax.persistence.Query emQuery = entityManager.createQuery(query.getQuery());
+jakarta.persistence.Query emQuery = entityManager.createQuery(query.getQuery());
 // Set parameters
 for (Map.Entry<String, Object> entry : query.getParameters().entrySet()) {
     emQuery.setParameter(entry.getKey(), entry.getValue());
