@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.hibernate.SharedSessionContract;
@@ -27,6 +29,9 @@ import org.torpedoquery.jpa.ComparableFunction;
 import org.torpedoquery.jpa.Function;
 import org.torpedoquery.jpa.OnGoingLogicalCondition;
 import org.torpedoquery.jpa.Query;
+import org.torpedoquery.jpa.Torpedo;
+import org.torpedoquery.jpa.TorpedoSession;
+import org.torpedoquery.jpa.ref.RefQuery;
 import org.torpedoquery.jpa.internal.Condition;
 import org.torpedoquery.jpa.internal.Selector;
 import org.torpedoquery.jpa.internal.TorpedoMagic;
@@ -222,5 +227,50 @@ public final class HibernateTorpedo {
 
     public static <T> Stream<T> stream(Query<T> query, SharedSessionContract session) {
         return toSelectionQuery(query, session).getResultStream();
+    }
+
+    /**
+     * Scoped helper for dynamic queries against Hibernate {@code Session} or
+     * {@code StatelessSession} (ideal companion to Jakarta Data 1.0 {@code @Find}
+     * repositories when filters are built dynamically at runtime).
+     */
+    public static <T> List<T> list(Class<T> entityClass,
+                                   SharedSessionContract session,
+                                   BiConsumer<TorpedoSession, T> querySpec) {
+        try (TorpedoSession ts = Torpedo.session()) {
+            T root = ts.from(entityClass);
+            querySpec.accept(ts, root);
+            return list(ts.select(root), session);
+        }
+    }
+
+    public static <T> Optional<T> get(Class<T> entityClass,
+                                      SharedSessionContract session,
+                                      BiConsumer<TorpedoSession, T> querySpec) {
+        try (TorpedoSession ts = Torpedo.session()) {
+            T root = ts.from(entityClass);
+            querySpec.accept(ts, root);
+            return get(ts.select(root), session);
+        }
+    }
+
+    /**
+     * Zero-proxy scoped helper for Hibernate {@code Session} or
+     * {@code StatelessSession} using {@link RefQuery}.
+     */
+    public static <T> List<T> listRef(Class<T> entityClass,
+                                      SharedSessionContract session,
+                                      Consumer<RefQuery<T>> querySpec) {
+        RefQuery<T> rq = RefQuery.from(entityClass);
+        querySpec.accept(rq);
+        return list(rq.select(), session);
+    }
+
+    public static <T> Optional<T> getRef(Class<T> entityClass,
+                                         SharedSessionContract session,
+                                         Consumer<RefQuery<T>> querySpec) {
+        RefQuery<T> rq = RefQuery.from(entityClass);
+        querySpec.accept(rq);
+        return get(rq.select(), session);
     }
 }

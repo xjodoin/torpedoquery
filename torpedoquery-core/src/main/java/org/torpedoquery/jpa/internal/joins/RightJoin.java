@@ -31,6 +31,10 @@ public class RightJoin extends AbstractJoin {
         super(join, fieldName, fetch);
     }
 
+    public RightJoin(QueryBuilder<?> join, String fieldName, boolean fetch, boolean collectionJoin) {
+        super(join, fieldName, fetch, collectionJoin);
+    }
+
     public RightJoin(QueryBuilder<?> join, LogicalCondition joinCondition) {
         super(join, joinCondition);
     }

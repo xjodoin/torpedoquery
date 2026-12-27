@@ -31,6 +31,10 @@ public class LeftJoin extends AbstractJoin {
         super(join, fieldName, fetch);
     }
 
+    public LeftJoin(QueryBuilder<?> join, String fieldName, boolean fetch, boolean collectionJoin) {
+        super(join, fieldName, fetch, collectionJoin);
+    }
+
     public LeftJoin(QueryBuilder<?> join, LogicalCondition joinCondition) {
         super(join, joinCondition);
     }

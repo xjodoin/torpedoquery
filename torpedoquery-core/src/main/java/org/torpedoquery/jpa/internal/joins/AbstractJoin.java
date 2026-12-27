@@ -33,6 +33,7 @@ public abstract class AbstractJoin implements Join {
     private String fieldName;
     private LogicalCondition joinCondition;
     private final boolean fetch;
+    private final boolean collectionJoin;
 
     /**
      * Creates an association join.
@@ -41,7 +42,7 @@ public abstract class AbstractJoin implements Join {
      * @param fieldName the association attribute name on the parent entity
      */
     protected AbstractJoin(QueryBuilder<?> join, String fieldName) {
-        this(join, fieldName, false);
+        this(join, fieldName, false, false);
     }
 
     /**
@@ -52,9 +53,22 @@ public abstract class AbstractJoin implements Join {
      * @param fetch     {@code true} to emit {@code join fetch}
      */
     protected AbstractJoin(QueryBuilder<?> join, String fieldName, boolean fetch) {
+        this(join, fieldName, fetch, false);
+    }
+
+    /**
+     * Creates an association join with explicit {@code fetch} and collection flags.
+     *
+     * @param join           the joined entity query builder
+     * @param fieldName      the association attribute name on the parent entity
+     * @param fetch          {@code true} to emit {@code join fetch}
+     * @param collectionJoin {@code true} when joining a collection or map association
+     */
+    protected AbstractJoin(QueryBuilder<?> join, String fieldName, boolean fetch, boolean collectionJoin) {
         this.join = join;
         this.fieldName = fieldName;
         this.fetch = fetch;
+        this.collectionJoin = collectionJoin;
     }
 
     /**
@@ -67,6 +81,7 @@ public abstract class AbstractJoin implements Join {
         this.join = join;
         this.joinCondition = joinCondition;
         this.fetch = false;
+        this.collectionJoin = false;
     }
 
     @Override
@@ -126,8 +141,24 @@ public abstract class AbstractJoin implements Join {
      *
      * @return {@code true} for fetch joins
      */
+    @Override
     public boolean isFetch() {
         return fetch;
+    }
+
+    @Override
+    public boolean isCollectionJoin() {
+        return collectionJoin;
+    }
+
+    @Override
+    public QueryBuilder<?> getJoinedBuilder() {
+        return join;
+    }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        return join.hasUnescapedLike() || (joinCondition != null && joinCondition.hasUnescapedLike());
     }
 
     /**

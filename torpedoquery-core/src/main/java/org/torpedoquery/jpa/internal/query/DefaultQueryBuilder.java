@@ -18,6 +18,7 @@ package org.torpedoquery.jpa.internal.query;
 import static org.torpedoquery.jpa.internal.conditions.ConditionHelper.getConditionClause;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -233,6 +234,57 @@ public class DefaultQueryBuilder<T> implements QueryBuilder<T> {
             }
         }
         return builder.toString();
+    }
+
+    @Override
+    public boolean hasCollectionFetchJoin() {
+        for (Join join : joins) {
+            if (join.isCollectionFetch()) {
+                return true;
+            }
+            QueryBuilder<?> child = join.getJoinedBuilder();
+            if (child != null && child.hasCollectionFetchJoin()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasCollectionJoin() {
+        for (Join join : joins) {
+            if (join.isCollectionJoin()) {
+                return true;
+            }
+            QueryBuilder<?> child = join.getJoinedBuilder();
+            if (child != null && child.hasCollectionJoin()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        Condition where = getConditionClause(whereClause);
+        if (where != null && where.hasUnescapedLike()) {
+            return true;
+        }
+        Condition with = getConditionClause(withClause);
+        if (with != null && with.hasUnescapedLike()) {
+            return true;
+        }
+        for (Join join : joins) {
+            if (join.hasUnescapedLike()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public List<Join> getJoinList() {
+        return Collections.unmodifiableList(joins);
     }
 
     @Override

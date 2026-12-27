@@ -16,5 +16,15 @@ public class TorpedoQueryException extends RuntimeException {
 	public TorpedoQueryException(String msg) {
 		super(msg);
 	}
+
+	/**
+	 * Creates a {@code TorpedoQueryException} with a message and underlying cause.
+	 *
+	 * @param msg   error message
+	 * @param cause underlying cause
+	 */
+	public TorpedoQueryException(String msg, Throwable cause) {
+		super(msg, cause);
+	}
 	
 }

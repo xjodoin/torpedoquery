@@ -33,6 +33,10 @@ import jakarta.persistence.TypedQuery;
 
 import org.torpedoquery.jpa.internal.query.CompositeQuery;
 import org.torpedoquery.jpa.internal.query.ValueParameter;
+import org.torpedoquery.jpa.pagination.KeysetCursor;
+import org.torpedoquery.jpa.pagination.KeysetOrder;
+import org.torpedoquery.jpa.pagination.KeysetPage;
+import org.torpedoquery.jpa.pagination.KeysetPagination;
 
 /**
  * Represents a constructed TorpedoQuery ready to be rendered to JPQL/HQL or
@@ -82,6 +86,61 @@ public interface Query<T> extends ComparableFunction<T>, Cloneable {
      * @return list of matching results
      */
     List<T> list(EntityManager entityManager);
+
+    /**
+     * Executes a two-phase paginated query to avoid Hibernate's
+     * {@code HHH90003004} in-memory pagination when collection {@code join fetch}
+     * clauses are present.
+     *
+     * <p>Phase 1 selects the paginated root IDs using the query's filters and
+     * ordering (with {@code fetch} stripped). Phase 2 hydrates the full entity
+     * graph with all {@code join fetch} associations and preserves Phase 1 order.
+     * If no collection fetch join is present, delegates directly to {@link #list(EntityManager)}.</p>
+     *
+     * @param entityManager the JPA entity manager
+     * @return paginated list of matching entities in original sort order
+     */
+    default List<T> listTwoPhase(EntityManager entityManager) {
+        return listTwoPhase(entityManager, null);
+    }
+
+    /**
+     * Executes a two-phase paginated query using an explicit root ID property name.
+     *
+     * @param entityManager the JPA entity manager
+     * @param idProperty    root entity {@code @Id} attribute name (or {@code null} to auto-detect)
+     * @return paginated list of matching entities in original sort order
+     */
+    default List<T> listTwoPhase(EntityManager entityManager, String idProperty) {
+        return list(entityManager);
+    }
+
+    /**
+     * Executes deterministic keyset / cursor (seek) pagination over this query,
+     * avoiding deep {@code OFFSET} scans.
+     *
+     * @param entityManager the JPA entity manager
+     * @param pageSize      maximum items to return
+     * @param cursor        cursor from previous page, or {@code null} for the first page
+     * @param orders        sort keys (include a unique tie-breaker such as {@code id} last)
+     * @return {@link KeysetPage} containing results and next/previous cursors
+     */
+    default KeysetPage<T> listKeyset(EntityManager entityManager,
+                                     int pageSize,
+                                     KeysetCursor cursor,
+                                     KeysetOrder... orders) {
+        return KeysetPagination.fetch(this, entityManager, pageSize, cursor, orders);
+    }
+
+    /**
+     * Returns {@code true} when this query includes a collection or map {@code join fetch}.
+     *
+     * @return {@code true} if a collection fetch join is present
+     */
+    default boolean hasCollectionFetchJoin() {
+        org.torpedoquery.core.QueryBuilder<?> root = getRootQueryBuilder();
+        return root != null && root.hasCollectionFetchJoin();
+    }
 
     /**
      * Executes the query and returns a {@link Stream} of results.

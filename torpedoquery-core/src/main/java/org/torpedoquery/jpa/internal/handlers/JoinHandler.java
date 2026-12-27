@@ -62,6 +62,7 @@ public abstract class JoinHandler<T> implements QueryHandler<T> {
         final QueryBuilder queryImpl = proxyQueryBuilders.get(pollFirst.getProxy());
         final Method thisMethod = pollFirst.getMethod().getJavaMethod();
         Class<?> returnType = thisMethod.getReturnType();
+        boolean isCollection = Collection.class.isAssignableFrom(returnType) || Map.class.isAssignableFrom(returnType);
 
         if (realType == null) {
             if (Collection.class.isAssignableFrom(returnType)) {
@@ -75,7 +76,7 @@ public abstract class JoinHandler<T> implements QueryHandler<T> {
 
         T join = TorpedoMagic.getProxyfactoryfactory().createProxy(methodHandler, goodType, TorpedoProxy.class);
         final QueryBuilder queryBuilder = methodHandler.addQueryBuilder(join, new DefaultQueryBuilder<>(goodType));
-        queryImpl.addJoin(createJoin(queryBuilder, FieldUtils.getFieldName(pollFirst.getMethod()), fetch));
+        queryImpl.addJoin(createJoin(queryBuilder, FieldUtils.getFieldName(pollFirst.getMethod()), fetch, isCollection));
 
         return join;
     }
@@ -94,4 +95,8 @@ public abstract class JoinHandler<T> implements QueryHandler<T> {
     }
 
     protected abstract Join createJoin(QueryBuilder<?> queryBuilder, String fieldName, boolean fetch);
+
+    protected Join createJoin(QueryBuilder<?> queryBuilder, String fieldName, boolean fetch, boolean collectionJoin) {
+        return createJoin(queryBuilder, fieldName, fetch);
+    }
 }

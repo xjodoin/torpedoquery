@@ -87,4 +87,9 @@ public abstract class LogicalElement implements Condition {
 		right.resetAliasesAndParams();
 	}
 
+	@Override
+	public boolean hasUnescapedLike() {
+		return (left != null && left.hasUnescapedLike()) || (right != null && right.hasUnescapedLike());
+	}
+
 }

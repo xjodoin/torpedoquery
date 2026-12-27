@@ -45,4 +45,9 @@ public class InnerJoinHandler<T> extends JoinHandler<T> {
     protected Join createJoin(QueryBuilder<?> queryBuilder, String fieldName, boolean fetch) {
         return new InnerJoin(queryBuilder, fieldName, fetch);
     }
+
+    @Override
+    protected Join createJoin(QueryBuilder<?> queryBuilder, String fieldName, boolean fetch, boolean collectionJoin) {
+        return new InnerJoin(queryBuilder, fieldName, fetch, collectionJoin);
+    }
 }

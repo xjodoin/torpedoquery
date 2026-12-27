@@ -87,4 +87,13 @@ public class LikeCondition<T> extends SingleParameterCondition<T> {
     protected String getComparator() {
         return "like";
     }
+
+    public boolean isEscaped() {
+        return escapeChar != null;
+    }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        return escapeChar == null;
+    }
 }

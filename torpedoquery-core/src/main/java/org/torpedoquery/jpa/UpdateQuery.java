@@ -25,6 +25,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 
 import org.torpedoquery.core.QueryBuilder;
+import org.torpedoquery.core.TorpedoQueryException;
 import org.torpedoquery.jpa.internal.Selector;
 import org.torpedoquery.jpa.internal.TorpedoMagic;
 import org.torpedoquery.jpa.internal.handlers.ArrayCallHandler;
@@ -54,10 +55,31 @@ public class UpdateQuery<T> {
     private final QueryBuilder<T> queryBuilder;
     private final TorpedoMethodHandler methodHandler;
     private final List<Assignment> assignments = new ArrayList<>();
+    private boolean allowUnfiltered;
 
     public UpdateQuery(QueryBuilder<T> queryBuilder, TorpedoMethodHandler methodHandler) {
         this.queryBuilder = queryBuilder;
         this.methodHandler = methodHandler;
+    }
+
+    /**
+     * Explicitly permits executing this bulk {@code UPDATE} without a {@code WHERE} clause.
+     *
+     * @return this update query
+     */
+    public UpdateQuery<T> allowUnfiltered() {
+        this.allowUnfiltered = true;
+        return this;
+    }
+
+    /**
+     * Returns {@code true} when this bulk update has no {@code WHERE} predicate.
+     *
+     * @return {@code true} if unfiltered
+     */
+    public boolean isUnfiltered() {
+        return queryBuilder.condition().isEmpty()
+                && queryBuilder.appendWhereClause(new StringBuilder(), new AtomicInteger()).length() == 0;
     }
 
     /**
@@ -178,6 +200,11 @@ public class UpdateQuery<T> {
      * @return number of entities updated
      */
     public int execute(EntityManager entityManager) {
+        if (isUnfiltered() && !allowUnfiltered) {
+            throw new TorpedoQueryException(
+                    "Refusing to execute unfiltered bulk UPDATE on " + queryBuilder.getEntityName()
+                            + ". Add a .where(...) predicate, or call .allowUnfiltered() explicitly if you truly intend to update every row.");
+        }
         try {
             Query query = entityManager.createQuery(getQuery());
             for (ValueParameter<?> param : getValueParameters()) {

@@ -108,4 +108,5 @@ jobs:
             --generate-notes \
             "torpedoquery-core/target/org.torpedoquery-${RELEASE_VERSION}.jar" \
             "torpedoquery-hibernate/target/torpedoquery-hibernate-${RELEASE_VERSION}.jar" \
-            "torpedoquery-spring-data/target/torpedoquery-spring-data-${RELEASE_VERSION}.jar"
+            "torpedoquery-spring-data/target/torpedoquery-spring-data-${RELEASE_VERSION}.jar" \
+            "torpedoquery-kotlin/target/torpedoquery-kotlin-${RELEASE_VERSION}.jar"
