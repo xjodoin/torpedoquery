@@ -85,4 +85,43 @@ public interface QueryBuilder<T> extends Serializable {
 
     default void resetAliasesAndParams() {
     }
+
+    /**
+     * Returns {@code true} if this query builder or any joined child has a
+     * collection/map {@code fetch} join.
+     *
+     * @return {@code true} when a collection fetch join is present
+     */
+    default boolean hasCollectionFetchJoin() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this query builder or any joined child has a
+     * collection/map join (fetch or non-fetch).
+     *
+     * @return {@code true} when a collection join is present
+     */
+    default boolean hasCollectionJoin() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this query builder or any joined child contains
+     * an unescaped {@code LIKE}/{@code ILIKE} predicate.
+     *
+     * @return {@code true} when an unescaped like predicate is present
+     */
+    default boolean hasUnescapedLike() {
+        return false;
+    }
+
+    /**
+     * Returns the joins attached directly to this query builder.
+     *
+     * @return unmodifiable list of joins
+     */
+    default List<Join> getJoinList() {
+        return List.of();
+    }
 }

@@ -4,36 +4,18 @@
 [![Documentation](https://img.shields.io/badge/docs-xavierjodoin.com%2Ftorpedoquery-blue)](https://xavierjodoin.com/torpedoquery/)
 [![License](https://img.shields.io/github/license/xjodoin/torpedoquery.svg)](https://github.com/xjodoin/torpedoquery/blob/master/LICENSE)
 
-Type-safe, zero-code-generation query builder for **Jakarta Persistence 3.2** and **Hibernate ORM 7.x**.
-Write refactoring-safe JPQL/HQL directly against your entity classes using Java 17+ — no annotation processors, no metamodel codegen, no string concatenation.
+Type-safe, zero-code-generation query builder for **Java 17+**, **Kotlin**, **Jakarta Persistence 3.2**, **Hibernate ORM 7.x**, and **Spring Data JPA 4.x**.
+Write refactoring-safe JPQL/HQL directly against your entity classes — no annotation processors, no metamodel codegen, no string concatenation.
 
 **Documentation:** [https://xavierjodoin.com/torpedoquery/](https://xavierjodoin.com/torpedoquery/) | **Maintained by:** [Xavier Jodoin](https://xavierjodoin.com)
 
-## What's New in 3.0
+## What's New in 3.1.0
 
-- **Java 17+ & Jakarta Persistence 3.2** (`jakarta.persistence.*`, `TypedQuery<T>`, `getSingleResultOrNull()`, `stream()`, `Tuple`, `EntityGraph`, query hints, `UNION` / `UNION ALL` / `INTERSECT` / `EXCEPT`).
-- **ByteBuddy Proxy Engine** (replaces legacy Javassist + removes `java.desktop` dependency) with weak ClassLoader-safe caching and fast no-arg constructor instantiation.
-- **Strict JPQL 3.2 Compliance** — verified against Hibernate ORM 7.4 with `hibernate.jpa.compliance.query=true`:
-  - `type(entity)` instead of `.class`
-  - `size(collection)` instead of `.size`
-  - `on` instead of `with`
-  - `treat(entity as Subclass)` for polymorphic downcasting
-  - Proper `GROUP BY` / `HAVING` before `ORDER BY` with `NULLS FIRST` / `NULLS LAST`
-- **Modern Features**:
-  - `selectNew(MyRecord.class, ...)` for Java `record` and DTO constructor projections
-  - `innerJoinFetch` / `leftJoinFetch` / `rightJoinFetch` (automatically stripped for `count()`)
-  - `exists` / `notExists`, `not(...)`, `like().anyEscaped(...)`, `ilike()`, `eqIgnoreCase()`
-  - Safe empty `in(List.of())` (`1 = 0`) and `notIn(List.of())` (`1 = 1`)
-  - `CASE WHEN ... THEN ... ELSE ... END` builder
-  - JPA 3.1/3.2 functions: `id()`, `version()`, `cast()`, `nullif()`, `concat()`, `left()`, `right()`, `replace()`, `locate()`, `extract()`, `localDate()`, `localTime()`, `localDateTime()`, `abs()`, `sqrt()`, `mod()`, `ceiling()`, `floor()`, `round()`, `power()`, `exp()`, `ln()`, `sign()`
-  - Bulk `update(entity)` and `delete(entity)`
-  - `Torpedo.query(...)` / `TorpedoSession` leak-free scoped builder for virtual threads & thread pools
-  - `path(...)` / `stringPath(...)` method-reference navigation for `@Embeddable` Java `record`s & `final` classes
-  - `joinMap(...)` for `@ElementCollection` `Map<String, String>` associations
-- **Optional Modules**:
-  - `torpedoquery-hibernate` — native `ilike`, window functions (`rowNumber()`, `rank()`, `denseRank()`, `over(...)`), aggregate `FILTER (WHERE ...)`, CTEs, and `StatelessSession` / `SelectionQuery` execution
-  - `torpedoquery-spring-data` — Spring Data JPA 4 `Page`, `Slice`, `Pageable`, and `Sort` adapters
-  - `torpedoquery-benchmarks` — JMH benchmark suite comparing TorpedoQuery against JPA Criteria API and raw JPQL (see [BENCHMARKS.md](BENCHMARKS.md))
+- **Zero-Proxy GraalVM Native Image API (`Torpedo.ref` / `RefQuery`)** — pure `SerializableFunction` method references, zero ByteBuddy/Objenesis at runtime, works on `final` classes, Java `record`s, and Kotlin `data class`es without `all-open` ([guide](docs/advanced/ref-api-graalvm.md)).
+- **Two-Phase Collection Fetch Pagination + Keyset/Cursor Pagination** — `query.listTwoPhase(em)` eliminates Hibernate `HHH90003004`, `count()` auto-uses `count(distinct ...)`, and `KeysetPagination` / `KeysetCursor` (URL-safe Base64) avoids deep `OFFSET` scans ([guide](docs/advanced/pagination.md)).
+- **Drop-In Spring Data JPA 4 Repository (`TorpedoJpaRepository` / `TorpedoRepository`)** — add `@EnableJpaRepositories(repositoryBaseClass = TorpedoJpaRepositoryImpl.class)` to run `findPageRef`, `findSliceRef`, `findWindowRef` (Spring Data `Window<T>` & `KeysetScrollPosition`), and DTO projections without injecting `EntityManager`, plus Hibernate 7 `StatelessSession` helpers ([guide](docs/advanced/spring-data.md)).
+- **AI-Safe Query Guardrails (`TorpedoGuard`)** — unfiltered bulk `delete`/`update` is blocked by default unless `.allowUnfiltered()` is explicitly called; configurable `OFF`/`WARN`/`STRICT` policies catch collection fetch pagination, unbounded queries, oversized pages, and unescaped `LIKE`/`ILIKE` ([guide](docs/advanced/guardrails.md)).
+- **First-Class Kotlin DSL (`torpedoquery-kotlin`)** — idiomatic zero-proxy `KProperty1` infix DSL (`Book::title containsEscaped "jpa"`, `Book::pages between 100..500`, `torpedoSelect<Book, BookSummary>`) built on `RefQuery` ([guide](docs/advanced/kotlin-dsl.md)).
 
 ## Quick Start
 
@@ -43,19 +25,80 @@ Write refactoring-safe JPQL/HQL directly against your entity classes using Java 
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>org.torpedoquery</artifactId>
-    <version>3.0.1</version>
+    <version>3.1.0</version>
 </dependency>
+```
+
+Optional modules: `torpedoquery-hibernate`, `torpedoquery-spring-data`, `torpedoquery-kotlin` (all version `3.1.0`).
+
+### Gradle
+
+```kotlin
+dependencies {
+    implementation("org.torpedoquery:org.torpedoquery:3.1.0")
+    implementation("org.torpedoquery:torpedoquery-kotlin:3.1.0") // Kotlin DSL
+    implementation("org.torpedoquery:torpedoquery-spring-data:3.1.0") // Spring Data JPA 4
+    implementation("org.torpedoquery:torpedoquery-hibernate:3.1.0") // Hibernate 7 extensions
+}
 ```
 
 ### Example Queries
 
-Prefer the scoped `Torpedo.query(...)` API for virtual-thread-safe, leak-free query building:
+#### Zero-Proxy `RefQuery` (GraalVM Native Image & `final` classes)
 
 ```java
-import static org.torpedoquery.jpa.TorpedoFunction.*;
-import org.torpedoquery.jpa.Torpedo;
+RefQuery<Book> rq = Torpedo.ref(Book.class);
+EntityRef<Author> author = rq.root().innerJoin(Book::getAuthor, Author.class);
+rq.where(Book::getTitle).ilike().anyEscaped("jpa");
+rq.where(author.get(Author::getAddress).then(AddressRecord::city)).eq("Montreal");
+rq.orderBy(rq.root().get(Book::getPublishedDate).desc().nullsLast());
 
-// Scoped query with case-insensitive search and optional filters
+List<BookSummary> rows = rq.selectNew(
+        BookSummary.class,
+        rq.root().get(Book::getId),
+        rq.root().get(Book::getTitle),
+        author.get(Author::getName)
+).list(entityManager);
+```
+
+#### Two-Phase Collection Fetch & Keyset Pagination
+
+```java
+// Eliminates Hibernate HHH90003004 on @OneToMany / @ElementCollection fetch joins
+List<Book> page = rq.select().setFirstResult(0).setMaxResults(20).listTwoPhase(entityManager);
+
+// Zero-OFFSET keyset / cursor pagination
+KeysetPage<Book> ks = KeysetPagination.fetch(
+        baseQuery, entityManager, 20, cursor,
+        KeysetOrder.desc(Book::getPublishedDate), KeysetOrder.desc(Book::getId));
+String nextToken = ks.hasNext() ? ks.getNextCursor().toBase64() : null;
+```
+
+#### Drop-In Spring Data JPA 4 Repository
+
+```java
+public interface BookRepository extends TorpedoJpaRepository<Book, Long> {}
+
+Page<Book> page = bookRepository.findPageRef(pageable, rq -> {
+    rq.root().leftJoinFetchCollection(Book::getTags, String.class);
+    rq.ifPresent(search, (q, s) -> q.where(Book::getTitle).ilike().anyEscaped(s));
+});
+```
+
+#### Kotlin DSL (`torpedoquery-kotlin`)
+
+```kotlin
+val books = torpedoQuery<Book> {
+    where {
+        (Book::title containsEscaped "jpa") and (Book::pages between 100..500)
+    }
+    orderBy(Book::publishedDate.desc().nullsLast())
+}.list(entityManager)
+```
+
+#### Scoped Proxy API (`Torpedo.query(...)`)
+
+```java
 List<Book> results = Torpedo.query(Book.class, (s, b) -> {
     s.leftJoinFetch(b.getAuthor());
     s.ifPresent(search, q -> s.where(b.getTitle()).ilike().anyEscaped(q))
@@ -63,21 +106,6 @@ List<Book> results = Torpedo.query(Book.class, (s, b) -> {
     s.orderBy(desc(b.getPublishedDate()).nullsLast());
     return s.select(b);
 }).list(entityManager);
-
-// Record DTO projection with inner join (no dummy object allocation)
-List<BookSummary> summaries = Torpedo.query(Book.class, (s, b) -> {
-    Author a = s.innerJoin(b.getAuthor());
-    s.where(b.getStatus()).eq(BookStatus.PUBLISHED);
-    return s.selectNew(BookSummary.class, b.getId(), b.getTitle(), a.getName());
-}).list(entityManager);
-
-// Fast DB-free JPQL unit test
-Query<Book> query = Torpedo.query(Book.class, (s, b) -> {
-    s.where(b.getTitle()).eq("Java Persistence 101");
-    return s.select(b);
-});
-assertEquals("select book_0 from Book book_0 where book_0.title = :title_1", query.getQuery());
-assertEquals("Java Persistence 101", query.getParameters().get("title_1"));
 ```
 
 ## AI Agents & LLM Docs
@@ -93,9 +121,10 @@ TorpedoQuery's zero-codegen design lets AI coding agents read your `@Entity` cla
 
 | Module | Artifact ID | Purpose |
 |---|---|---|
-| `torpedoquery-core` | `org.torpedoquery` | Pure Jakarta Persistence 3.2 query builder (zero Hibernate dependency) |
-| `torpedoquery-hibernate` | `torpedoquery-hibernate` | Hibernate ORM 7 extensions (window functions, `FILTER`, CTEs, `ilike`, `StatelessSession`) |
-| `torpedoquery-spring-data` | `torpedoquery-spring-data` | Spring Data JPA 4 `Page`, `Slice`, `Pageable`, and `Sort` adapter |
+| `torpedoquery-core` | `org.torpedoquery` | Pure Jakarta Persistence 3.2 query builder: proxy API, zero-proxy `RefQuery`, two-phase & keyset pagination, `TorpedoGuard` |
+| `torpedoquery-hibernate` | `torpedoquery-hibernate` | Hibernate ORM 7 extensions (window functions, `FILTER`, CTEs, `ilike`, `StatelessSession` helpers) |
+| `torpedoquery-spring-data` | `torpedoquery-spring-data` | Spring Data JPA 4 `TorpedoJpaRepository`, `TorpedoRepository`, `Page`, `Slice`, `Window`, and auto two-phase pagination |
+| `torpedoquery-kotlin` | `torpedoquery-kotlin` | Zero-proxy, GraalVM-native Kotlin `KProperty1` infix DSL |
 | `torpedoquery-benchmarks` | `torpedoquery-benchmarks` | JMH latency & allocation benchmarks |
 
 ## Building & Testing

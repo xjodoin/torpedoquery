@@ -184,4 +184,9 @@ public class LogicalCondition<E> implements OnGoingLogicalCondition, Condition {
     public QueryBuilder<E> getBuilder() {
         return builder;
     }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        return condition != null && condition.hasUnescapedLike();
+    }
 }

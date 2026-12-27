@@ -18,9 +18,11 @@ package org.torpedoquery.jpa.internal.query;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -31,12 +33,17 @@ import jakarta.persistence.EntityGraph;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceUnitUtil;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.TypedQuery;
+import jakarta.persistence.metamodel.EntityType;
+import jakarta.persistence.metamodel.SingularAttribute;
 
 import org.torpedoquery.core.QueryBuilder;
+import org.torpedoquery.core.TorpedoQueryException;
 import org.torpedoquery.jpa.OnGoingLogicalCondition;
 import org.torpedoquery.jpa.Query;
+import org.torpedoquery.jpa.TorpedoGuard;
 import org.torpedoquery.jpa.internal.Parameter;
 import org.torpedoquery.jpa.internal.Selector;
 import org.torpedoquery.jpa.internal.TorpedoMagic;
@@ -104,6 +111,8 @@ public class DefaultQuery<T> implements Query<T> {
         String selectExpr;
         if (toSelect.size() == 1 && toSelect.get(0) instanceof DistinctFunctionHandler) {
             selectExpr = "count(" + toSelect.get(0).createQueryFragment(incrementor) + ")";
+        } else if (queryBuilder.hasCollectionJoin()) {
+            selectExpr = "count(distinct " + rootAlias + ")";
         } else {
             selectExpr = "count(" + rootAlias + ")";
         }
@@ -179,12 +188,216 @@ public class DefaultQuery<T> implements Query<T> {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public List<T> listTwoPhase(EntityManager entityManager, String explicitIdProperty) {
+        if (!hasCollectionFetchJoin()) {
+            return list(entityManager);
+        }
+        // Validate guardrails other than collection-fetch pagination (two-phase IS the fix)
+        TorpedoGuard.checkReadQuery(this, false);
+
+        String idProperty = explicitIdProperty != null && !explicitIdProperty.isBlank()
+                ? explicitIdProperty
+                : resolveIdProperty(entityManager);
+
+        try {
+            // Phase 1: paginate distinct root IDs with fetch stripped
+            resetAliasesAndParams();
+            AtomicInteger phase1Inc = new AtomicInteger();
+            String rootAlias = queryBuilder.getAlias(phase1Inc);
+            String joinsForCount = queryBuilder.getJoinsForCount(phase1Inc);
+            String whereClause = queryBuilder.appendWhereClause(new StringBuilder(), phase1Inc).toString();
+            String groupByClause = queryBuilder.appendGroupBy(new StringBuilder(), phase1Inc).toString();
+            String orderByClause = queryBuilder.appendOrderBy(new StringBuilder(), phase1Inc).toString();
+
+            String idExpr = rootAlias + "." + idProperty;
+            StringBuilder phase1 = new StringBuilder();
+            if (orderByClause.isEmpty()) {
+                phase1.append("select distinct ").append(idExpr)
+                        .append(" from ").append(queryBuilder.getEntityName()).append(' ').append(rootAlias)
+                        .append(joinsForCount)
+                        .append(whereClause)
+                        .append(groupByClause);
+            } else {
+                String mergedGroupBy = buildTwoPhaseGroupBy(idExpr, groupByClause, orderByClause);
+                phase1.append("select ").append(idExpr)
+                        .append(" from ").append(queryBuilder.getEntityName()).append(' ').append(rootAlias)
+                        .append(joinsForCount)
+                        .append(whereClause)
+                        .append(mergedGroupBy)
+                        .append(orderByClause);
+            }
+
+            jakarta.persistence.Query idQuery = entityManager.createQuery(phase1.toString().trim());
+            if (startPosition != null) {
+                idQuery.setFirstResult(startPosition);
+            }
+            if (maxResult != null) {
+                idQuery.setMaxResults(maxResult);
+            }
+            if (flushMode != null) {
+                idQuery.setFlushMode(flushMode);
+            }
+            bindParameters(idQuery);
+
+            List<Object> ids = idQuery.getResultList();
+            if (ids.isEmpty()) {
+                return List.of();
+            }
+
+            // Phase 2: hydrate full entity graph with fetch joins for matched IDs (no LIMIT/OFFSET)
+            resetAliasesAndParams();
+            AtomicInteger phase2Inc = new AtomicInteger();
+            String p2Alias = queryBuilder.getAlias(phase2Inc);
+            String fullJoins = queryBuilder.getJoins(phase2Inc);
+            String idParam = "__torpedo_ids";
+            String phase2 = "select distinct " + p2Alias
+                    + " from " + queryBuilder.getEntityName() + ' ' + p2Alias
+                    + fullJoins
+                    + " where " + p2Alias + '.' + idProperty + " in (:" + idParam + ")";
+
+            TypedQuery<T> fetchQuery = resultType != null
+                    ? entityManager.createQuery(phase2, resultType)
+                    : (TypedQuery<T>) entityManager.createQuery(phase2);
+            fetchQuery.setParameter(idParam, ids);
+            if (lockMode != null) {
+                fetchQuery.setLockMode(lockMode);
+            }
+            if (flushMode != null) {
+                fetchQuery.setFlushMode(flushMode);
+            }
+            for (Map.Entry<String, Object> hint : hints.entrySet()) {
+                fetchQuery.setHint(hint.getKey(), hint.getValue());
+            }
+            List<T> hydrated = fetchQuery.getResultList();
+
+            // Restore exact Phase 1 ordering
+            PersistenceUnitUtil puu = entityManager.getEntityManagerFactory().getPersistenceUnitUtil();
+            Map<Object, T> byId = new LinkedHashMap<>(hydrated.size());
+            for (T entity : hydrated) {
+                Object id = puu.getIdentifier(entity);
+                if (id != null) {
+                    byId.put(id, entity);
+                }
+            }
+            List<T> ordered = new ArrayList<>(ids.size());
+            for (Object id : ids) {
+                T entity = byId.get(id);
+                if (entity != null) {
+                    ordered.add(entity);
+                }
+            }
+            return ordered;
+        } finally {
+            if (!TorpedoMagic.isInSession()) {
+                TorpedoMagic.clear();
+            }
+        }
+    }
+
+    private String resolveIdProperty(EntityManager em) {
+        Class<?> entityClass = queryBuilder.getEntityClass();
+        if (entityClass == null) {
+            return "id";
+        }
+        try {
+            EntityType<?> entityType = em.getMetamodel().entity(entityClass);
+            if (!entityType.hasSingleIdAttribute()) {
+                throw new TorpedoQueryException(
+                        "Entity " + entityClass.getName() + " has a composite @Id. "
+                                + "Pass an explicit idProperty to listTwoPhase(entityManager, idProperty).");
+            }
+            SingularAttribute<?, ?> idAttr = entityType.getId(entityType.getIdType().getJavaType());
+            return idAttr.getName();
+        } catch (TorpedoQueryException e) {
+            throw e;
+        } catch (Exception ignored) {
+            return "id";
+        }
+    }
+
+    private static String buildTwoPhaseGroupBy(String idExpr, String existingGroupBy, String orderByClause) {
+        Set<String> groupExprs = new LinkedHashSet<>();
+        groupExprs.add(idExpr.trim());
+
+        String trimmedGroup = existingGroupBy.trim();
+        if (trimmedGroup.toLowerCase().startsWith("group by ")) {
+            String body = trimmedGroup.substring("group by ".length());
+            int havingIdx = body.toLowerCase().indexOf(" having ");
+            if (havingIdx >= 0) {
+                body = body.substring(0, havingIdx);
+            }
+            for (String expr : splitTopLevelCommas(body)) {
+                if (!expr.isBlank()) {
+                    groupExprs.add(expr.trim());
+                }
+            }
+        }
+
+        String trimmedOrder = orderByClause.trim();
+        if (trimmedOrder.toLowerCase().startsWith("order by ")) {
+            String body = trimmedOrder.substring("order by ".length());
+            for (String item : splitTopLevelCommas(body)) {
+                String bare = stripOrderModifiers(item);
+                if (!bare.isBlank()) {
+                    groupExprs.add(bare);
+                }
+            }
+        }
+
+        return " group by " + String.join(", ", groupExprs);
+    }
+
+    private static List<String> splitTopLevelCommas(String input) {
+        List<String> parts = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')' && depth > 0) {
+                depth--;
+            } else if (c == ',' && depth == 0) {
+                parts.add(input.substring(start, i));
+                start = i + 1;
+            }
+        }
+        parts.add(input.substring(start));
+        return parts;
+    }
+
+    private static String stripOrderModifiers(String item) {
+        String s = item.trim();
+        String lower = s.toLowerCase();
+        if (lower.endsWith(" nulls first")) {
+            s = s.substring(0, s.length() - " nulls first".length()).trim();
+            lower = s.toLowerCase();
+        } else if (lower.endsWith(" nulls last")) {
+            s = s.substring(0, s.length() - " nulls last".length()).trim();
+            lower = s.toLowerCase();
+        }
+        if (lower.endsWith(" asc")) {
+            s = s.substring(0, s.length() - " asc".length()).trim();
+        } else if (lower.endsWith(" desc")) {
+            s = s.substring(0, s.length() - " desc".length()).trim();
+        }
+        return s;
+    }
+
+    @Override
+    public boolean hasCollectionFetchJoin() {
+        return queryBuilder.hasCollectionFetchJoin();
+    }
+
+    @Override
     public Stream<T> stream(EntityManager entityManager) {
         return toTypedQuery(entityManager).getResultStream();
     }
 
     @Override
     public List<Tuple> tupleList(EntityManager entityManager) {
+        TorpedoGuard.checkReadQuery(this, true);
         try {
             String ql = getQuery();
             TypedQuery<Tuple> query = entityManager.createQuery(ql, Tuple.class);
@@ -266,6 +479,7 @@ public class DefaultQuery<T> implements Query<T> {
     @Override
     @SuppressWarnings("unchecked")
     public TypedQuery<T> toTypedQuery(EntityManager entityManager) {
+        TorpedoGuard.checkReadQuery(this, true);
         try {
             String ql = getQuery();
             TypedQuery<T> query = resultType != null

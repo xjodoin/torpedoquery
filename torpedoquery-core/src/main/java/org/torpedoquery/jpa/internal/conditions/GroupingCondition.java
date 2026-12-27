@@ -62,4 +62,9 @@ public class GroupingCondition implements Condition {
 		condition.resetAliasesAndParams();
 	}
 
+	@Override
+	public boolean hasUnescapedLike() {
+		return condition != null && condition.hasUnescapedLike();
+	}
+
 }

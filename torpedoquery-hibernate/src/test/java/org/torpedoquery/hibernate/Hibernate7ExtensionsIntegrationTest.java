@@ -252,4 +252,26 @@ class Hibernate7ExtensionsIntegrationTest {
             assertEquals(List.of("Gaming Laptops", "Laptops", "Phones", "Tech"), names);
         }
     }
+
+    @Test
+    void scopedSessionAndStatelessSessionHelpers() {
+        try (Session session = sessionFactory.openSession()) {
+            List<Sale> high = HibernateTorpedo.list(Sale.class, session,
+                    (ts, s) -> ts.where(s.getAmount()).gte(new BigDecimal("1000.00")));
+            assertEquals(2, high.size());
+
+            List<Sale> euRef = HibernateTorpedo.listRef(Sale.class, session, rq -> {
+                rq.where(Sale::getRegion).eq("EU");
+                rq.orderByAsc(Sale::getProduct);
+            });
+            assertEquals(List.of("Keyboard", "Laptop Air"), euRef.stream().map(Sale::getProduct).toList());
+        }
+
+        try (StatelessSession stateless = sessionFactory.openStatelessSession()) {
+            var one = HibernateTorpedo.getRef(Sale.class, stateless,
+                    rq -> rq.where(Sale::getProduct).eq("Monitor"));
+            assertTrue(one.isPresent());
+            assertEquals("NA", one.get().getRegion());
+        }
+    }
 }

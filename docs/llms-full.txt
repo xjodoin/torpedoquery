@@ -1,11 +1,11 @@
-# TorpedoQuery 3 — Full Reference for LLMs and AI Coding Agents
+# TorpedoQuery 3.1 — Full Reference for LLMs and AI Coding Agents
 
 Canonical site: https://xavierjodoin.com/torpedoquery/
 Short index: https://xavierjodoin.com/torpedoquery/llms.txt
 Source & Agent Skill: https://github.com/xjodoin/torpedoquery (`npx skills add xjodoin/torpedoquery`)
 Maintainer: Xavier Jodoin (https://xavierjodoin.com)
 
-TorpedoQuery is a type-safe, zero-code-generation JPQL/HQL query builder for **Java 17+**, **Jakarta Persistence 3.2**, **Hibernate ORM 7.x**, and **Spring Data JPA 4.x**. It uses ByteBuddy proxies (`byte-buddy` + `objenesis`) with zero `javax.persistence`, zero Javassist, zero `java.desktop`, and zero annotation-processor codegen.
+TorpedoQuery is a type-safe, zero-code-generation JPQL/HQL query builder for **Java 17+**, **Kotlin**, **Jakarta Persistence 3.2**, **Hibernate ORM 7.x**, and **Spring Data JPA 4.x**.
 
 ---
 
@@ -13,229 +13,253 @@ TorpedoQuery is a type-safe, zero-code-generation JPQL/HQL query builder for **J
 
 - Java 17+
 - Jakarta Persistence 3.2 (`jakarta.persistence-api`)
-- Latest Maven Central release: **`3.0.1`**
+- Release: **`3.1.0`**
 
 ```xml
+<!-- Core: pure Jakarta Persistence 3.2 (zero Hibernate dependency) -->
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>org.torpedoquery</artifactId>
-    <version>3.0.1</version>
+    <version>3.1.0</version>
 </dependency>
 
 <!-- Optional: Hibernate ORM 7 extensions -->
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>torpedoquery-hibernate</artifactId>
-    <version>3.0.1</version>
+    <version>3.1.0</version>
 </dependency>
 
-<!-- Optional: Spring Data JPA 4 adapter -->
+<!-- Optional: Spring Data JPA 4 repository fragment & adapters -->
 <dependency>
     <groupId>org.torpedoquery</groupId>
     <artifactId>torpedoquery-spring-data</artifactId>
-    <version>3.0.1</version>
+    <version>3.1.0</version>
+</dependency>
+
+<!-- Optional: Zero-proxy, GraalVM-native Kotlin KProperty1 DSL -->
+<dependency>
+    <groupId>org.torpedoquery</groupId>
+    <artifactId>torpedoquery-kotlin</artifactId>
+    <version>3.1.0</version>
 </dependency>
 ```
 
-> Features added in `3.0.2-SNAPSHOT` (shipping in `3.0.2`): `Query.toDebugString()`, `OnGoingStringCondition extends OnGoingComparableCondition`, self-contained `TorpedoSession` helpers (`subquery`, `exists`, `notExists`, `joinMap`, `path`, `stringPath`, `when`, `ifPresent`, `not`), self-healing `TorpedoQueryException` messages, `META-INF/llms.txt` inside the JAR, and inline `filter(...)` / `caseWhen(...)` inside `select(...)`.
+---
+
+## 2. Zero-Proxy `RefQuery` (GraalVM Native Image, `final` classes, Java `record`s)
+
+Use `Torpedo.ref(Entity.class)` / `RefQuery.from(Entity.class)` for zero ByteBuddy/Objenesis calls at runtime and zero `ThreadLocal` state.
+
+```java
+RefQuery<Book> rq = Torpedo.ref(Book.class);
+EntityRef<Author> author = rq.root().innerJoin(Book::getAuthor, Author.class);
+
+rq.where(Book::getTitle).ilike().anyEscaped("jpa_3");
+rq.where(Book::getPages).gte(200);
+rq.where(author, Author::getName).eq("Alice");
+// Navigate @Embeddable Java record without a proxy or join
+rq.where(author.get(Author::getAddress).then(AddressRecord::city)).eq("Montreal");
+rq.orderBy(rq.root().get(Book::getPublishedDate).desc().nullsLast());
+
+List<BookSummary> summaries = rq.selectNew(
+        BookSummary.class,
+        rq.root().get(Book::getId),
+        rq.root().get(Book::getTitle),
+        author.get(Author::getName)
+).list(entityManager);
+```
+
+- Single-valued joins: `innerJoin`, `innerJoinFetch`, `leftJoin`, `leftJoinFetch`, `rightJoin`, `rightJoinFetch`
+- Collection/Map joins: `innerJoinCollection`, `innerJoinFetchCollection`, `leftJoinCollection`, `leftJoinFetchCollection`, `rightJoinCollection`, `rightJoinFetchCollection`
+- Join `ON`: `author.on(scope -> scope.where(Author::getActive).eq(true))`
+- Dynamic filters: `ifPresent(value, (q, v) -> ...)`, `when(cond, q -> ...)`
+- Grouping & functions: `groupBy(...)`, `having(...)`, `lower()`, `upper()`, `trim()`, `length()`, `count()`, `countDistinct()`, `sum()`, `avg()`, `min()`, `max()`, `distinct()`, `coalesce(fallback)`
+- Correlated subqueries: `rq.exists(sub.select())`, `rq.notExists(sub.select())`
 
 ---
 
-## 2. Imports & Scoped Entry Point (Recommended)
+## 3. Two-Phase Collection Fetch & Keyset Pagination
+
+### Two-Phase Pagination (Eliminates Hibernate `HHH90003004`)
+```java
+RefQuery<Book> rq = RefQuery.from(Book.class);
+rq.root().leftJoinFetchCollection(Book::getTags, String.class);
+rq.orderBy(rq.root().get(Book::getTitle).asc());
+
+List<Book> page = rq.select()
+        .setFirstResult(20)
+        .setMaxResults(10)
+        .listTwoPhase(entityManager);
+```
+- Phase 1 fetches paginated root IDs (with `fetch` stripped and SQL-standard merged `GROUP BY` when ordering by non-ID columns).
+- Phase 2 hydrates entities with full fetch joins `where root.id in (:__torpedo_ids)` and preserves Phase 1 order.
+- `query.count(entityManager)` automatically uses `count(distinct root)` when any collection/map join is present.
+- Composite `@Id`: pass `listTwoPhase(entityManager, "idProp")`.
+
+### Keyset / Cursor Pagination (Zero `OFFSET`)
+```java
+KeysetOrder[] orders = {
+    KeysetOrder.desc(Book::getPublishedDate),
+    KeysetOrder.desc(Book::getId)
+};
+KeysetPage<Book> page1 = KeysetPagination.fetch(baseQuery, entityManager, 20, null, orders);
+String token = page1.hasNext() ? page1.getNextCursor().toBase64() : null;
+KeysetCursor next = KeysetCursor.fromBase64(token);
+KeysetPage<Book> page2 = KeysetPagination.fetch(baseQuery, entityManager, 20, next, orders);
+```
+Supported cursor types: `String`, `Long`, `Integer`, `Double`, `Float`, `BigDecimal`, `Boolean`, `LocalDate`, `LocalDateTime`, `Instant`, `UUID`, `Enum`, `null`.
+
+---
+
+## 4. AI-Safe Query Guardrails (`TorpedoGuard`)
+
+- **Unfiltered bulk mutations (always on):** `DeleteQuery.execute(em)` and `UpdateQuery.execute(em)` throw `TorpedoQueryException` when no `WHERE` clause is present unless `.allowUnfiltered()` is explicitly called.
+- **Read query guardrails (`TorpedoGuard`):**
+  - Modes: `Mode.OFF` (default), `Mode.WARN` (`System.Logger`), `Mode.STRICT` (throws `TorpedoQueryException`).
+  - Rules: `forbidCollectionFetchPagination`, `requirePagination`, `requireEscapedLike`, `maxPageSize`.
+  - Thread-scoped override:
+```java
+try (TorpedoGuard.Scope ignored = TorpedoGuard.scoped(TorpedoGuard.Policy.strict())) {
+    List<Book> page = rq.select().setFirstResult(0).setMaxResults(20).listTwoPhase(entityManager);
+}
+```
+
+---
+
+## 5. Drop-In Spring Data JPA 4 Repository (`torpedoquery-spring-data`)
+
+```java
+@SpringBootApplication
+@EnableJpaRepositories(repositoryBaseClass = TorpedoJpaRepositoryImpl.class)
+public class Application {}
+
+public interface BookRepository extends TorpedoJpaRepository<Book, Long> {}
+
+// No EntityManager injection required:
+Page<Book> page = bookRepository.findPageRef(pageable, rq -> {
+    rq.root().leftJoinFetchCollection(Book::getTags, String.class);
+    rq.ifPresent(search, (q, s) -> q.where(Book::getTitle).ilike().anyEscaped(s));
+});
+
+// Spring Data 4 Window / Keyset scrolling:
+Sort sort = Sort.by(Sort.Order.asc("pages"), Sort.Order.asc("id"));
+Window<Book> w1 = bookRepository.findWindowRef(ScrollPosition.keyset(), 20, sort, rq -> {});
+Window<Book> w2 = bookRepository.findWindowRef(w1.positionAt(w1.size() - 1), 20, sort, rq -> {});
+```
+
+Standalone adapter signatures (note argument order!):
+- `SpringDataTorpedo.findPage(query, entityManager, pageable)` (auto two-phase on collection fetch joins)
+- `SpringDataTorpedo.findPageTwoPhase(query, entityManager, pageable, idProperty)`
+- `SpringDataTorpedo.findSlice(query, entityManager, pageable)`
+- `SpringDataTorpedo.findWindow(query, entityManager, position, limit, sort)`
+
+Or subclass `TorpedoRepositorySupport<Entity>` with `super(Entity.class, entityManager)`.
+
+---
+
+## 6. Kotlin DSL (`torpedoquery-kotlin`)
+
+Built directly on `RefQuery` using `KProperty1` — zero ByteBuddy proxies, works on `final` Kotlin `data class`es without `kotlin-allopen`, GraalVM Native Image compatible.
+
+```kotlin
+import org.torpedoquery.kotlin.*
+
+val query = torpedoQuery<Book> {
+    val author = leftJoin(Book::author)
+    leftJoinFetchCollection(Book::tags)
+    where {
+        ((Book::title containsEscaped "jpa_3") and (Book::pages between 100..500)) and
+            ((author.path(Author::address) / Address::city) eq "Montreal")
+    }
+    orderBy(Book::publishedDate.desc().nullsLast(), Book::title.asc())
+}.setFirstResult(0).setMaxResults(20)
+
+val page = query.listTwoPhase(entityManager)
+
+val summaries = torpedoSelect<Book, BookSummary> {
+    where { Book::title containsEscaped "Kotlin" }
+    selectNew<BookSummary>(Book::title, Book::pages)
+}.list(entityManager)
+
+val ksPage = torpedoQuery<Book> {
+    where { Book::pages gte 200 }
+}.listKeyset(entityManager, pageSize = 20, cursor = null, Book::pages.ascKey(), Book::id.ascKey())
+```
+
+---
+
+## 7. Scoped Proxy API (`Torpedo.query`) & Classic Features
 
 ```java
 import static org.torpedoquery.jpa.TorpedoFunction.*;
 import org.torpedoquery.jpa.Query;
 import org.torpedoquery.jpa.Torpedo;
-```
 
-Always prefer `Torpedo.query(Entity.class, (s, root) -> ...)` over bare static `from(...)` calls. `TorpedoSession` isolates query state safely across virtual threads, thread pools, and nested helper methods, and automatically restores any enclosing context on exit.
-
-```java
 List<Book> results = Torpedo.query(Book.class, (s, b) -> {
-    s.where(b.getTitle()).ilike().any("jpa");
+    s.leftJoinFetch(b.getAuthor());
+    s.ifPresent(search, q -> s.where(b.getTitle()).ilike().anyEscaped(q))
+     .ifPresent(minPages, p -> s.where(b.getPages()).gte(p));
     s.orderBy(desc(b.getPublishedDate()).nullsLast());
     return s.select(b);
 }).list(entityManager);
 ```
 
----
-
-## 3. Execution API (`Query<T>`)
-
-- `list(entityManager)` → `List<T>`
-- `get(entityManager)` → `Optional<T>` (uses JPA 3.2 `getSingleResultOrNull()`)
-- `stream(entityManager)` → `Stream<T>`
-- `tupleList(entityManager)` → `List<Tuple>`
-- `count(entityManager)` → `long` (automatically strips `order by` and `fetch` joins)
-- `exists(entityManager)` → `boolean`
-- `map(entityManager, fn)` → `List<E>`
-- `toTypedQuery(entityManager)` → `TypedQuery<T>`
-- Options: `setFirstResult(int)`, `setMaxResults(int)`, `setLockMode(LockModeType)`, `setFlushMode(FlushModeType)`, `setHint(String, Object)`, `setFetchGraph(EntityGraph<?>)`, `setLoadGraph(EntityGraph<?>)`, `setTimeout(int)`, `setCacheRetrieveMode(...)`, `setCacheStoreMode(...)`
-- Set operations (JPA 3.2): `q1.union(q2)`, `q1.unionAll(q2)`, `q1.intersect(q2)`, `q1.except(q2)`
-- Inspection: `getQuery()`, `getParameters()`, `getCountQuery()`, `toDebugString()` (`3.0.2+`)
+- `list(em)`, `get(em)` (`Optional<T>`), `stream(em)`, `tupleList(em)`, `count(em)`, `exists(em)`, `map(em, fn)`, `toTypedQuery(em)`
+- `setFirstResult`, `setMaxResults`, `setLockMode`, `setFlushMode`, `setHint`, `setFetchGraph`, `setLoadGraph`, `setTimeout`, `setCacheRetrieveMode`, `setCacheStoreMode`
+- Set ops: `union`, `unionAll`, `intersect`, `except`
+- Inspection: `getQuery()`, `getParameters()`, `getCountQuery()`, `toDebugString()`
+- Polymorphic `treat(parent, Subtype.class)`
+- `joinMap(b.getMetadata())` for `@ElementCollection Map<String, String>`
+- `s.stringPath(a, Author::getAddress, AddressRecord::city)` for `final` `@Embeddable` / Java `record`s
+- Bulk mutations: `s.delete(b).where(...).execute(em)` / `s.update(b).set(...).where(...).execute(em)` (add `.allowUnfiltered()` only when intentionally affecting every row)
 
 ---
 
-## 4. DTO & Java `record` Projections (`selectNew`)
-
-```java
-List<BookSummary> summaries = Torpedo.query(Book.class, (s, b) -> {
-    Author a = s.innerJoin(b.getAuthor());
-    s.where(b.getStatus()).eq(BookStatus.PUBLISHED);
-    s.orderBy(asc(b.getTitle()));
-    return s.selectNew(BookSummary.class, b.getId(), b.getTitle(), a.getName());
-}).list(entityManager);
-```
-
-Prefer `selectNew(Dto.class, ...)` over legacy `dyn(new Dto(...))` — it avoids allocating dummy instances and works with Java `record` compact constructors that validate non-null components.
-
----
-
-## 5. Joins & Associations
-
-- `innerJoin`, `leftJoin`, `rightJoin` (entities, `Collection<T>`, `Map<?, T>`)
-- `innerJoinFetch`, `leftJoinFetch`, `rightJoinFetch` (strict JPA 3.2 unaliased fetch joins; automatically stripped on `count()`)
-- `joinMap(b.getMetadata())` for `@ElementCollection Map<String, String>` (exposes `.key()`, `.value()`, `.entry()`)
-- Join restriction: `with(...)` emits standard JPQL `on` (not Hibernate-only `with`)
-
----
-
-## 6. Conditions & Dynamic Filters
-
-- Equality / null: `.eq(v)`, `.neq(v)`, `.isNull()`, `.isNotNull()`
-- Comparable (including `String` in `3.0.2+`): `.gt(v)`, `.gte(v)`, `.lt(v)`, `.lte(v)`, `.between(a, b)`
-- Strings: `.like().any(s)`, `.anyEscaped(s)`, `.startsWith(s)`, `.endsWith(s)`, `.notLike()`, `.ilike()` (portable `lower(x) like lower(:p)`), `.eqIgnoreCase(s)`
-- Collections: `.in(list)` (empty list safely emits `1 = 0`), `.notIn(list)` (empty list emits `1 = 1`), `.isEmpty()`, `.isNotEmpty()`, `.size()`
-- Logical composition: `.and(...)`, `.or(...)`, `not(...)`, multiple `where(...)` calls auto-combine with `AND`
-- Optional builders:
-```java
-Torpedo.query(Book.class, (s, b) -> {
-    s.ifPresent(title, q -> s.where(b.getTitle()).ilike().anyEscaped(q))
-     .ifPresent(minPages, p -> s.where(b.getPages()).gte(p))
-     .when(publishedOnly, () -> s.where(b.getStatus()).eq(BookStatus.PUBLISHED));
-    return s.select(b);
-});
-```
-
----
-
-## 7. `final` `@Embeddable` and Java `record` Paths
-
-ByteBuddy cannot subclass `final` classes or Java `record`s. Use method-reference paths:
-```java
-s.where(s.stringPath(author, Author::getAddress, AddressRecord::city))
- .ilike().startsWith("Mont");
-s.where(s.path(author, Author::getAddress, AddressRecord::zipCode))
- .eq("H2X 1Y4");
-```
-For Kotlin root `@Entity` classes, enable the standard `kotlin-jpa` / `all-open` compiler plugin (JPA/Hibernate itself requires non-final entities).
-
----
-
-## 8. Subqueries, `EXISTS`, and Polymorphic `TREAT`
-
-```java
-// Correlated EXISTS
-List<Author> authors = Torpedo.query(Author.class, (s, a) -> {
-    Query<Book> sub = s.subquery(Book.class, (sq, b) -> {
-        sq.where(b.getAuthor()).eq(a).and(b.getPages()).gte(450);
-        return sq.select(b);
-    });
-    s.exists(sub);
-    s.orderBy(asc(a.getName()));
-    return s.select(a);
-}).list(entityManager);
-
-// Polymorphic TREAT
-List<String> cards = Torpedo.query(Payment.class, (s, p) -> {
-    CreditCardPayment card = s.treat(p, CreditCardPayment.class);
-    s.where(card.getLastFour()).eq("4242");
-    return s.select(card.getLastFour());
-}).list(entityManager);
-```
-
----
-
-## 9. JPA 3.1 / 3.2 Functions, Grouping, Ordering, and `CASE WHEN`
-
-- Aggregates: `count()`, `count(x)`, `sum(x)` (returns `Long` for integral, `Double` for float/double, `BigDecimal`/`BigInteger`), `avg(x)` (`Double`), `min(x)`, `max(x)`
-- Null / conditional: `coalesce(...)` (supports mixed `Function<T>` and field args since `3.0.1`), `nullif(a, b)`, `caseWhen(cond).then(...).otherwise(...)`
-- Entity / map: `id(e)`, `version(e)`, `type(e)`, `key(m)`, `value(m)`, `entry(m)`, `index(listJoin)`
-- Strings: `trim`, `lower`, `upper`, `length`, `substring(s, start[, len])`, `concat(...)`, `left`, `right`, `replace`, `locate`
-- Date/time: `extract(DateTimeField.YEAR, expr)`, `localDate()`, `localTime()`, `localDateTime()`, `currentDate()`, `currentTime()`, `currentTimestamp()`
-- Math: `abs`, `sqrt`, `mod`, `ceiling`, `floor`, `round`, `power`, `exp`, `ln`, `sign`, `cast(expr, TargetClass.class)`
-- Ordering: `orderBy(desc(b.getPublishedDate()).nullsLast(), asc(b.getTitle()).nullsFirst())`
-- Grouping: `groupBy(a.getName()).having(count(b)).gte(2L)` (always emitted before `ORDER BY`)
-
----
-
-## 10. Bulk `UPDATE` / `DELETE`
-
-```java
-int updated = Torpedo.query(Book.class, (s, b) -> {
-    s.update(b)
-     .set(b.getPrice(), new BigDecimal("29.99"))
-     .where(b.getStatus()).eq(BookStatus.DRAFT)
-     .executeUpdate(entityManager);
-    return null;
-});
-```
-Or via `Torpedo.update(book).set(...).where(...).executeUpdate(em)` / `Torpedo.delete(book).where(...).executeUpdate(em)` (remember `TorpedoMagic.clear()` in `finally` if not inside `TorpedoSession`).
-
----
-
-## 11. Hibernate ORM 7 Extensions (`torpedoquery-hibernate`)
+## 8. Hibernate ORM 7 Extensions (`torpedoquery-hibernate`)
 
 - `HibernateTorpedo.ilike(s.getProduct()).any("laptop")` — native HQL `ilike`
 - `HibernateTorpedo.rowNumber().partitionBy(...).orderBy(...)`, `rank()`, `denseRank()`, `over(sum(...))`
 - `HibernateTorpedo.filter(count(s), condition(s.getAmount()).gte(min))` — aggregate `FILTER (WHERE ...)`
-- `HibernateTorpedo.with("name", cols, body).select(...)` and `withRecursive(...)` (automatically rewrites select items to `expr as col` for Hibernate 7 HQL compatibility)
+- `HibernateTorpedo.with("name", cols, body).select(...)` and `withRecursive(...)`
 - `HibernateTorpedo.list(query, statelessSession)` / `get(...)` / `stream(...)` / `toSelectionQuery(...)`
+- Scoped helpers (work on both `Session` and `StatelessSession`):
+  - `HibernateTorpedo.list(Sale.class, statelessSession, (ts, s) -> ...)`
+  - `HibernateTorpedo.listRef(Sale.class, statelessSession, rq -> ...)`
+  - `HibernateTorpedo.get(Sale.class, statelessSession, (ts, s) -> ...)`
+  - `HibernateTorpedo.getRef(Sale.class, statelessSession, rq -> ...)`
 
 ---
 
-## 12. Spring Data JPA 4 Adapter (`torpedoquery-spring-data`)
+## 9. DB-Free JPQL Unit Testing
 
 ```java
-Page<Book> page = SpringDataTorpedo.findPage(query, pageable, entityManager);
-Slice<Book> slice = SpringDataTorpedo.findSlice(query, pageable, entityManager);
-```
-Supports `Sort` with `NullHandling` (`NULLS_FIRST` / `NULLS_LAST`) and custom property mapping.
+RefQuery<Book> rq = Torpedo.ref(Book.class);
+rq.where(Book::getTitle).ilike().anyEscaped("jpa");
+rq.orderByAsc(Book::getTitle);
+Query<Book> query = rq.select();
 
----
-
-## 13. DB-Free JPQL Unit Testing
-
-TorpedoQuery builds JPQL without requiring a running database or Hibernate `EntityManager`:
-
-```java
-Query<Book> query = Torpedo.query(Book.class, (s, b) -> {
-    s.where(b.getTitle()).ilike().anyEscaped("jpa");
-    s.orderBy(asc(b.getTitle()));
-    return s.select(b);
-});
 assertEquals(
-    "select book_0 from Book book_0 where lower(book_0.title) like lower(:title_1) escape '!' order by book_0.title asc",
+    "select book_0 from Book book_0 where lower(book_0.title) like lower(:title_1) escape '\\' order by book_0.title asc",
     query.getQuery()
 );
 assertEquals("%jpa%", query.getParameters().get("title_1"));
-// query.toDebugString() (3.0.2+) prints JPQL + bound params together
 ```
 
 ---
 
-## 14. 2.x → 3.x DO / DON'T Table
+## 10. 2.x → 3.1.0 DO / DON'T Table
 
-| DO (TorpedoQuery 3) | DON'T (Legacy 2.x) |
+| DO (TorpedoQuery 3.1.0) | DON'T (Legacy 2.x / trap) |
 |---|---|
 | `jakarta.persistence.*` | `javax.persistence.*` |
-| `Torpedo.query(Entity.class, (s, e) -> ...)` | Unclosed static `from(...)` |
+| `Torpedo.ref(Entity.class)` or `Torpedo.query(Entity.class, (s, e) -> ...)` | Unclosed static `from(...)` |
+| `query.listTwoPhase(em)` for collection `join fetch` + pagination | `list(em)` with collection fetch + `setMaxResults` (`HHH90003004`) |
+| `KeysetPagination.fetch(...)` / `Window<T>` | Deep `OFFSET` scans |
 | `selectNew(MyRecord.class, ...)` | `dyn(new MyRecord(...))` |
 | `treat(entity, Subtype.class)` | `extend(entity, Subtype.class)` |
 | `where(x).isNull()` | `where(x).eq(null)` |
 | `ilike().anyEscaped(input)` | `any(input)` on untrusted user text |
-| `stringPath(a, Author::getAddress, AddressRecord::city)` | Calling getters on `final` / `record` types |
-| `joinMap(b.getMetadata())` | `innerJoin(b.getMetadata())` for `Map<String, String>` |
-| `s.exists(sub)` / `Torpedo.exists(owner, sub)` | Implicit ThreadLocal root for correlated EXISTS |
-| Kotlin `@Entity`: `kotlin-jpa` / `all-open` | Final root `@Entity` classes |
+| `delete(b).where(...).execute(em)` | Unfiltered bulk `delete`/`update` |
+| `SpringDataTorpedo.findPage(query, em, pageable)` | Reversed argument order |
+| `torpedoquery-kotlin` for Kotlin entities | Expecting ByteBuddy to proxy `final` Kotlin classes |

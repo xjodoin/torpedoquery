@@ -62,6 +62,7 @@ import org.torpedoquery.jpa.internal.utils.DoNothingQueryConfigurator;
 import org.torpedoquery.jpa.internal.utils.TorpedoMethodHandler;
 import org.torpedoquery.jpa.internal.utils.WhereQueryConfigurator;
 import org.torpedoquery.jpa.internal.utils.WithQueryConfigurator;
+import org.torpedoquery.jpa.ref.RefQuery;
 
 /**
  * Primary fluent entry point for building type-safe Jakarta Persistence 3.2 and
@@ -106,6 +107,19 @@ public class Torpedo extends TorpedoFunction {
             T root = session.from(entityClass);
             return builder.apply(session, root);
         }
+    }
+
+    /**
+     * Opens a zero-proxy, GraalVM Native Image compatible {@link RefQuery} rooted
+     * at {@code entityClass}. Works on {@code final} classes, Java {@code record}s,
+     * and Kotlin {@code data class}es without ByteBuddy or Objenesis.
+     *
+     * @param entityClass root entity class
+     * @param <T>         entity type
+     * @return new {@link RefQuery}
+     */
+    public static <T> RefQuery<T> ref(Class<T> entityClass) {
+        return RefQuery.from(entityClass);
     }
 
     // ---- FROM / TREAT ----

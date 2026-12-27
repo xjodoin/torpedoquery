@@ -31,6 +31,10 @@ public class InnerJoin extends AbstractJoin {
         super(join, fieldName, fetch);
     }
 
+    public InnerJoin(QueryBuilder<?> join, String fieldName, boolean fetch, boolean collectionJoin) {
+        super(join, fieldName, fetch, collectionJoin);
+    }
+
     public InnerJoin(QueryBuilder<?> join, LogicalCondition joinCondition) {
         super(join, joinCondition);
     }

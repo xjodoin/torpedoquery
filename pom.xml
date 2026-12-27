@@ -42,6 +42,7 @@
         <module>torpedoquery-core</module>
         <module>torpedoquery-hibernate</module>
         <module>torpedoquery-spring-data</module>
+        <module>torpedoquery-kotlin</module>
         <module>torpedoquery-benchmarks</module>
     </modules>
 
@@ -60,6 +61,8 @@
         <junit.version>5.12.1</junit.version>
         <mockito.version>5.25.0</mockito.version>
         <jmh.version>1.37</jmh.version>
+        <kotlin.version>2.1.21</kotlin.version>
+        <build.helper.maven.plugin.version>3.6.0</build.helper.maven.plugin.version>
 
         <!-- Plugins -->
         <maven.compiler.plugin.version>3.14.0</maven.compiler.plugin.version>
@@ -90,6 +93,21 @@
                 <groupId>org.torpedoquery</groupId>
                 <artifactId>torpedoquery-spring-data</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.torpedoquery</groupId>
+                <artifactId>torpedoquery-kotlin</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-stdlib</artifactId>
+                <version>${kotlin.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-test-junit5</artifactId>
+                <version>${kotlin.version}</version>
             </dependency>
             <dependency>
                 <groupId>jakarta.persistence</groupId>

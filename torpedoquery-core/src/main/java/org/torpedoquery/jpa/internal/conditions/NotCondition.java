@@ -58,4 +58,9 @@ public class NotCondition implements Condition {
     public void resetAliasesAndParams() {
         condition.resetAliasesAndParams();
     }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        return condition != null && condition.hasUnescapedLike();
+    }
 }

@@ -326,4 +326,9 @@ public class ConditionBuilder<T> implements OnGoingComparableCondition<T>, OnGoi
     public <B> QueryBuilder<B> getBuilder() {
         return logicalCondition.getBuilder();
     }
+
+    @Override
+    public boolean hasUnescapedLike() {
+        return condition != null && condition.hasUnescapedLike();
+    }
 }

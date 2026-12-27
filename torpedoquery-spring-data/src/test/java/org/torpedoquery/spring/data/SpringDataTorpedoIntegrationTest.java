@@ -13,14 +13,19 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.KeysetScrollPosition;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.ScrollPosition;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Window;
 import org.torpedoquery.jpa.Query;
 import org.torpedoquery.jpa.internal.TorpedoMagic;
+import org.torpedoquery.jpa.ref.RefQuery;
 
+import java.util.ArrayList;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -28,6 +33,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Persistence;
 import jakarta.persistence.PersistenceConfiguration;
 
@@ -40,6 +46,9 @@ class SpringDataTorpedoIntegrationTest {
         Long id;
         String name;
 
+        @OneToMany(mappedBy = "department")
+        List<Employee> employees = new ArrayList<>();
+
         protected Department() {
         }
 
@@ -47,8 +56,16 @@ class SpringDataTorpedoIntegrationTest {
             this.name = name;
         }
 
+        public Long getId() {
+            return id;
+        }
+
         public String getName() {
             return name;
+        }
+
+        public List<Employee> getEmployees() {
+            return employees;
         }
     }
 
@@ -175,5 +192,48 @@ class SpringDataTorpedoIntegrationTest {
                 Map.of("departmentName", "department_1.name"));
         assertFalse(slice2.hasNext());
         assertEquals(2, slice2.getContent().size());
+    }
+
+    @Test
+    void repositorySupportAndJpaRepositoryImplProvideDropInQueriesAndWindowScrolling() {
+        TorpedoJpaRepositoryImpl<Employee, Long> repo = new TorpedoJpaRepositoryImpl<>(Employee.class, em);
+
+        List<Employee> eng = repo.findAllRef(rq -> {
+            rq.where(Employee::getName).neq("Charlie");
+            rq.orderByAsc(Employee::getName);
+        });
+        assertEquals(4, eng.size());
+        assertEquals(4, repo.countRef(rq -> rq.where(Employee::getName).neq("Charlie")));
+        assertTrue(repo.existsRef(rq -> rq.where(Employee::getName).eq("Alice")));
+
+        // Forward Window keyset scrolling (zero OFFSET)
+        Sort sort = Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"));
+        Window<Employee> w1 = repo.findWindowRef(ScrollPosition.keyset(), 2, sort, rq -> {});
+        assertEquals(List.of("Alice", "Bob"), w1.getContent().stream().map(Employee::getName).toList());
+        assertTrue(w1.hasNext());
+
+        KeysetScrollPosition pos1 = (KeysetScrollPosition) w1.positionAt(1);
+        Window<Employee> w2 = repo.findWindowRef(pos1, 2, sort, rq -> {});
+        assertEquals(List.of("Charlie", "Diana"), w2.getContent().stream().map(Employee::getName).toList());
+        assertTrue(w2.hasNext());
+
+        // Backward scroll
+        Window<Employee> back = repo.findWindowRef(
+                ScrollPosition.backward(((KeysetScrollPosition) w2.positionAt(0)).getKeys()), 2, sort, rq -> {});
+        assertEquals(List.of("Alice", "Bob"), back.getContent().stream().map(Employee::getName).toList());
+
+        // Offset scroll window
+        Window<Employee> off = repo.findWindowRef(ScrollPosition.offset(3), 2, sort, rq -> {});
+        assertEquals(List.of("Diana", "Eve"), off.getContent().stream().map(Employee::getName).toList());
+        assertFalse(off.hasNext());
+
+        // Automatic two-phase pagination for @OneToMany collection fetch join
+        TorpedoRepositorySupport<Department> deptRepo = new TorpedoRepositorySupport<>(Department.class, em);
+        Page<Department> deptPage = deptRepo.findPageRef(PageRequest.of(0, 1, Sort.by("name")),
+                rq -> rq.root().leftJoinFetchCollection(Department::getEmployees, Employee.class));
+        assertEquals(2, deptPage.getTotalElements());
+        assertEquals(1, deptPage.getContent().size());
+        assertEquals("Engineering", deptPage.getContent().get(0).getName());
+        assertEquals(3, deptPage.getContent().get(0).getEmployees().size());
     }
 }

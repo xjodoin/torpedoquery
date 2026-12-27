@@ -19,6 +19,7 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.torpedoquery.core.QueryBuilder;
 import org.torpedoquery.jpa.internal.query.ValueParameter;
 
 /**
@@ -74,5 +75,50 @@ public interface Join extends Serializable {
      * Resets cached aliases and parameter names for this join and its children.
      */
     default void resetAliasesAndParams() {
+    }
+
+    /**
+     * Returns whether this join uses {@code fetch}.
+     *
+     * @return {@code true} for fetch joins
+     */
+    default boolean isFetch() {
+        return false;
+    }
+
+    /**
+     * Returns whether this join targets a collection or map association.
+     *
+     * @return {@code true} for collection/map joins
+     */
+    default boolean isCollectionJoin() {
+        return false;
+    }
+
+    /**
+     * Returns whether this join is a collection/map {@code fetch} join.
+     *
+     * @return {@code true} when both {@link #isFetch()} and {@link #isCollectionJoin()} hold
+     */
+    default boolean isCollectionFetch() {
+        return isFetch() && isCollectionJoin();
+    }
+
+    /**
+     * Returns the joined entity {@link QueryBuilder}, when available.
+     *
+     * @return joined query builder or {@code null}
+     */
+    default QueryBuilder<?> getJoinedBuilder() {
+        return null;
+    }
+
+    /**
+     * Returns whether this join or its subtree contains an unescaped {@code LIKE} predicate.
+     *
+     * @return {@code true} if an unescaped {@code LIKE} predicate is present
+     */
+    default boolean hasUnescapedLike() {
+        return false;
     }
 }

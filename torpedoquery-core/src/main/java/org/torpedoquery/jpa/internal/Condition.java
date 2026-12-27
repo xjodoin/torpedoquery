@@ -68,4 +68,14 @@ public interface Condition extends Serializable {
 			param.resetName();
 		}
 	}
+
+	/**
+	 * Returns {@code true} if this condition or any nested condition is an
+	 * unescaped {@code LIKE} / {@code ILIKE} predicate.
+	 *
+	 * @return {@code true} when an unescaped like condition is present
+	 */
+	default boolean hasUnescapedLike() {
+		return false;
+	}
 }

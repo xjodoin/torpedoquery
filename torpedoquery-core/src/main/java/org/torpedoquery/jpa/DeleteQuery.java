@@ -24,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 
 import org.torpedoquery.core.QueryBuilder;
+import org.torpedoquery.core.TorpedoQueryException;
 import org.torpedoquery.jpa.internal.TorpedoMagic;
 import org.torpedoquery.jpa.internal.query.ValueParameter;
 
@@ -35,9 +36,30 @@ import org.torpedoquery.jpa.internal.query.ValueParameter;
 public class DeleteQuery<T> {
 
     private final QueryBuilder<T> queryBuilder;
+    private boolean allowUnfiltered;
 
     public DeleteQuery(QueryBuilder<T> queryBuilder) {
         this.queryBuilder = queryBuilder;
+    }
+
+    /**
+     * Explicitly permits executing this bulk {@code DELETE} without a {@code WHERE} clause.
+     *
+     * @return this delete query
+     */
+    public DeleteQuery<T> allowUnfiltered() {
+        this.allowUnfiltered = true;
+        return this;
+    }
+
+    /**
+     * Returns {@code true} when this bulk delete has no {@code WHERE} predicate.
+     *
+     * @return {@code true} if unfiltered
+     */
+    public boolean isUnfiltered() {
+        return queryBuilder.condition().isEmpty()
+                && queryBuilder.appendWhereClause(new StringBuilder(), new AtomicInteger()).length() == 0;
     }
 
     public String getQuery() {
@@ -75,6 +97,11 @@ public class DeleteQuery<T> {
      * @return number of entities deleted
      */
     public int execute(EntityManager entityManager) {
+        if (isUnfiltered() && !allowUnfiltered) {
+            throw new TorpedoQueryException(
+                    "Refusing to execute unfiltered bulk DELETE on " + queryBuilder.getEntityName()
+                            + ". Add a .where(...) predicate, or call .allowUnfiltered() explicitly if you truly intend to delete every row.");
+        }
         try {
             Query query = entityManager.createQuery(getQuery());
             for (ValueParameter<?> param : queryBuilder.getValueParameters()) {
