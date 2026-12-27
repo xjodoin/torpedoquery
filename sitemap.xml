@@ -2,62 +2,82 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/ai-agents/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/api-reference/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/contributing/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/advanced/dynamic-queries/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/advanced/examples/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://xavierjodoin.com/torpedoquery/advanced/guardrails/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://xavierjodoin.com/torpedoquery/advanced/kotlin-dsl/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://xavierjodoin.com/torpedoquery/advanced/pagination/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://xavierjodoin.com/torpedoquery/advanced/ref-api-graalvm/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://xavierjodoin.com/torpedoquery/advanced/spring-data/</loc>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/advanced/subqueries/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/basic-queries/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/conditions/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/functions/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/groupby/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/joins/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/core-concepts/orderby/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/getting-started/installation/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
     <url>
          <loc>https://xavierjodoin.com/torpedoquery/getting-started/quick-start/</loc>
-         <lastmod>2026-12-26</lastmod>
+         <lastmod>2026-12-27</lastmod>
     </url>
 </urlset>
