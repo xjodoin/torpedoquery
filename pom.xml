@@ -7,7 +7,7 @@
 
     <groupId>org.torpedoquery</groupId>
     <artifactId>torpedoquery-parent</artifactId>
-    <version>3.0.2-SNAPSHOT</version>
+    <version>3.1.0</version>
     <packaging>pom</packaging>
     <inceptionYear>2011</inceptionYear>
 
